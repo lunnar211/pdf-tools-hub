@@ -88,7 +88,7 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
     faqs: [
       { q: "How do I write page ranges?", a: "Use numbers, dashes for a span, and commas between ranges: 1-3,5 means pages 1, 2, 3 and page 5. Ranges must fall inside the PDF's page count." },
       { q: "What do I get back?", a: "A ZIP file containing one PDF per range, named pages-1-3.pdf and pages-5-5.pdf for the example above." },
-      { q: "Can ranges overlap?", a: "Yes. A page can appear in more than one output file if you list it in more than one range." },
+      { q: "Can ranges overlap?", a: "No. Ranges must not overlap — each page can appear in only one output file. List it once." },
     ],
     note: "Output is a ZIP file with one PDF per page range you typed.",
     limits: "PDF up to 4.5 MB (server limit). Free tier: around 20 conversions a day for guests (fair-use guideline).",

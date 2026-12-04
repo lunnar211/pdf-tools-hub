@@ -19,7 +19,7 @@ export type Phase = "idle" | "uploading" | "processing" | "done" | "error";
 
 export function ToolShell({
   endpoint, accept, multiple, fieldName = "files", extraFields, resultLabel, children,
-  toolSlug, allowedKinds = PDF_KINDS, maxBytes = 25 * 1024 * 1024, maxFiles,
+  toolSlug, allowedKinds = PDF_KINDS, maxBytes = 25 * 1024 * 1024, maxFiles, maxTotalBytes,
   reorderable = false, pageStrip = false,
 }: {
   endpoint: string;
@@ -33,6 +33,8 @@ export function ToolShell({
   allowedKinds?: ClientFileKind[];
   maxBytes?: number;
   maxFiles?: number;
+  /** Cap on the sum of all selected files (merge: Vercel's ~4.5 MB body cap). */
+  maxTotalBytes?: number;
   /** Merge: drag / move files into the order they are joined. */
   reorderable?: boolean;
   /** Split: show a page-count + thumbnail strip for the uploaded PDF. */
@@ -121,6 +123,12 @@ export function ToolShell({
       setError("Please choose a file first.");
       return;
     }
+    // M5: enforce the total-size cap client-side too (merge), so the
+    // user gets a clear message instead of a failed 4.5 MB body upload.
+    if (maxTotalBytes && files.reduce((s, f) => s + f.size, 0) > maxTotalBytes) {
+      setError(`Those files together are too large (${formatBytes(maxTotalBytes)} maximum in total).`);
+      return;
+    }
     const form = formRef.current!;
     const data = new FormData(form);
     // Rebuild file entries in order (the zone's input is not part of the form).
@@ -195,7 +203,7 @@ export function ToolShell({
           maxFiles={maxFiles ?? (multiple ? 20 : 1)}
           multiple={multiple}
           label="Choose files to upload"
-          hint={`Up to ${maxFiles ?? (multiple ? 20 : 1)} files, ${formatBytes(maxBytes)} each. You can also paste files with Ctrl+V.`}
+          hint={`Up to ${maxFiles ?? (multiple ? 20 : 1)} files, ${formatBytes(maxBytes)} each${maxTotalBytes ? `, ${formatBytes(maxTotalBytes)} in total` : ""}. You can also paste files with Ctrl+V.`}
         />
         <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
           Files are processed in memory on our server and never stored — nothing is written to disk.

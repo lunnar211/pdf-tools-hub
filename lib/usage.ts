@@ -10,7 +10,7 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getClientIp, peekRateLimit, FREE_DAILY_LIMIT } from "@/lib/rate-limit";
 import { getQuota } from "@/lib/settings";
-import { countJobsToday, recordCurrentUserJob } from "@/lib/jobs";
+import { countJobsToday, recordCurrentUserJob, tryConsumeJob } from "@/lib/jobs";
 import { toolGate } from "@/lib/tool-gate";
 
 export type UsageInfo = {
@@ -54,8 +54,31 @@ export async function countUsage(
 ): Promise<{ blocked: Response | null; info: UsageInfo }> {
   const blocked = await toolGate(req, tool);
   if (blocked) return { blocked, info: await peekUsage(req) };
-  // Gate passed. Guests were already counted by toolGate's IP check;
-  // signed-in users get one Job row (this is what countJobsToday counts).
+  // Gate passed. Guests were already counted by toolGate's IP check.
+  // Signed-in users consume one unit ATOMICALLY (M8): the transaction in
+  // tryConsumeJob re-counts inside the insert, so a concurrent request
+  // cannot slip past the quota. If it is exhausted here, answer 429.
+  try {
+    const { dbUser } = await getCurrentUser();
+    if (dbUser) {
+      const quota = await getQuota(dbUser.plan === "PREMIUM" ? "PREMIUM" : "FREE");
+      const consumed = await tryConsumeJob(dbUser.id, tool, quota);
+      if (!consumed) {
+        const { errorResponse } = await import("@/lib/files");
+        return {
+          blocked: errorResponse(
+            `Daily limit reached (${quota} conversions per day for your plan). Please try again tomorrow.`,
+            429,
+          ),
+          info: await peekUsage(req),
+        };
+      }
+      return { blocked: null, info: await peekUsage(req) };
+    }
+  } catch {
+    // DB hiccup after the gate passed: fall back to the old best-effort
+    // record so a transient failure does not strand the conversion.
+  }
   await recordCurrentUserJob(tool, "SUCCESS");
   return { blocked: null, info: await peekUsage(req) };
 }

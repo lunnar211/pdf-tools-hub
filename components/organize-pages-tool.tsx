@@ -9,7 +9,7 @@ import { ToolResult } from "./tool-result";
 import { PdfPageGrid, type PageGridState } from "./pdf-page-grid";
 import { PDF_KINDS } from "@/lib/file-detect";
 import { fileToBytes, organizePdf } from "@/lib/pdf-client";
-import { countToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
+import { countToolUse, refundToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
 
 export function OrganizePagesTool() {
   const [files, setFiles] = useState<File[]>([]);
@@ -59,6 +59,7 @@ export function OrganizePagesTool() {
       void saveToHistory("organize-pages", name, blob);
       downloadBlob(blob, name);
     } catch (err) {
+      void refundToolUse("organize-pages");
       setError(err instanceof Error ? err.message : "Conversion failed. Please try again.");
     } finally {
       setBusy(false);

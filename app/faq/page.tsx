@@ -22,7 +22,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What size files can I convert?",
-    a: "PDFs up to 25 MB, and images up to 10 MB each (max 20 per request).",
+    a: "PDFs up to 4.5 MB on server tools, 25 MB in browser tools, and images up to 10 MB each (max 20 per request).",
   },
   {
     q: "Will a PDF to Word conversion look identical?",

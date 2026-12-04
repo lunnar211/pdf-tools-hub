@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, MAX_IMAGE_BYTES, MAX_IMAGES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, MAX_IMAGE_BYTES, MAX_IMAGES, MAX_SERVER_BYTES } from "@/lib/files";
 import { getFiles, genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -23,6 +23,10 @@ export async function POST(req: Request) {
           : "Add at least 1 image to convert.",
         400
       );
+    // M5: the server fallback shares the ~4.5 MB Vercel body cap, so the
+    // total of the images — not just each file — must fit it.
+    const totalBytes = files.reduce((s, f) => s + f.size, 0);
+    if (totalBytes > MAX_SERVER_BYTES) return errorResponse("Those images together are too large for the server fallback (maximum 4.5 MB in total). Convert them in your browser instead.", 400);
     const doc = await PDFDocument.create();
     const A4W = 595.28, A4H = 841.89;
     for (const file of files) {

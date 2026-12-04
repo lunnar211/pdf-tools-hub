@@ -1,7 +1,7 @@
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from "docx";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, outputName, MAX_PDF_BYTES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, outputName, MAX_SERVER_BYTES } from "@/lib/files";
 import { getFiles, genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     const parsed = schema.safeParse({ file });
     if (!parsed.success) return errorResponse("No file was uploaded.", 400);
     const buf = Buffer.from(await file.arrayBuffer());
-    const bad = validateUpload(buf, file.type, ["pdf"], MAX_PDF_BYTES);
+    const bad = validateUpload(buf, file.type, ["pdf"], MAX_SERVER_BYTES);
     if (bad) return errorResponse(bad, 400);
     // pdfjs-dist v6 in a Next server bundle: the fake worker tries to
     // dynamically import "./pdf.worker.mjs" relative to the bundled chunk,
@@ -31,6 +31,8 @@ export async function POST(req: Request) {
     (globalThis as unknown as { pdfjsWorker?: unknown }).pdfjsWorker = workerMod;
     const loading = pdfjs.getDocument({ data: new Uint8Array(buf) });
     const pdf = await loading.promise;
+    // M9: cap the pages converted — a huge PDF must not run unbounded work.
+    if (pdf.numPages > 200) return errorResponse("This PDF has too many pages for PDF to Word (maximum 200 pages).", 400);
     const children: Paragraph[] = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
@@ -61,7 +63,6 @@ export async function POST(req: Request) {
     return fileResponse(new Uint8Array(out), outputName(file.name, "-converted", "docx"),
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   } catch (err) {
-    console.error("PDF_TO_WORD_ERROR", err);
     void logError("pdf-to-word", err instanceof Error ? err.message : "unknown error");
     await recordCurrentUserJob("pdf-to-word", "FAILED");
     return genericError();

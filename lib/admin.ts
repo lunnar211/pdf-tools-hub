@@ -17,6 +17,7 @@ export type AdminRoleName = "SUPER" | "SUPPORT" | "FINANCE";
 
 export type AdminSession = {
   userId: string;
+  supabaseId: string;
   email: string;
   role: string;
   adminRole: AdminRoleName | null;
@@ -28,17 +29,33 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   if (!supabaseUser || !dbUser || dbUser.role !== "ADMIN" || !dbUser.adminRole) return null;
   let totpVerifiedAt: string | null = null;
   try {
-    totpVerifiedAt = parseTotpVerifiedAt((await cookies()).get(TOTP_COOKIE_NAME)?.value);
+    // The TOTP cookie is bound to the Supabase user id: a cookie minted
+    // for one admin verifies to null under another admin's session.
+    // When TOTP_ENCRYPTION_KEY is unset, parse returns null (TOTP
+    // unverifiable) — never a forged "verified" state.
+    totpVerifiedAt = parseTotpVerifiedAt((await cookies()).get(TOTP_COOKIE_NAME)?.value, supabaseUser.id);
   } catch {
     totpVerifiedAt = null;
   }
   return {
     userId: dbUser.id,
+    supabaseId: supabaseUser.id,
     email: dbUser.email,
     role: "ADMIN",
     adminRole: dbUser.adminRole as AdminRoleName,
     totpVerifiedAt,
   };
+}
+
+/**
+ * H1: the gate every admin API route and server action must use. A valid
+ * admin session alone is NOT enough — the TOTP second step must also be
+ * fresh (12h window). Returns null unless both hold.
+ */
+export async function requireTotpAdmin(): Promise<AdminSession | null> {
+  const admin = await getAdminSession();
+  if (!admin || !totpFresh(admin.totpVerifiedAt)) return null;
+  return admin;
 }
 
 export function totpFresh(totpVerifiedAt: string | null): boolean {

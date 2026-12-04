@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 // Deletes ONLY the session user's own rows (user + jobs + subscriptions +
-// payments + notes cascade; audit rows about them are removed too).
+// payments + notes cascade; audit rows about them are kept, with the actor
+// nulled out, so the audit trail survives — M12).
 // HONEST LIMIT: this deletes the Prisma profile, not the Supabase Auth
 // identity — deleting an Auth user needs the service-role key (Admin API)
 // or a dashboard deletion, and the anon key cannot do it. No service-role
@@ -17,7 +18,9 @@ export async function POST() {
   if (!supabaseUser) return Response.json({ error: "Not signed in." }, { status: 401 });
   if (!prisma) return Response.json({ error: "Database not configured." }, { status: 503 });
   if (!user) return Response.json({ error: "Account not found." }, { status: 404 });
-  await prisma.auditLog.deleteMany({ where: { actorId: user.id } });
+  // M12: keep the audit trail — null out the actor on audit rows about
+  // this user instead of deleting them.
+  await prisma.auditLog.updateMany({ where: { actorId: user.id }, data: { actorId: null } });
   await prisma.user.delete({ where: { id: user.id } });
   return Response.json({ ok: true, supabaseIdentityRetained: true });
 }

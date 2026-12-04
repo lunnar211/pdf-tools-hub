@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored third-party OCR engine (public/tesseract/*) — not our code;
+    // linting its minified wasm glue fails on pre-existing style errors.
+    "public/tesseract/**",
   ]),
 ]);
 

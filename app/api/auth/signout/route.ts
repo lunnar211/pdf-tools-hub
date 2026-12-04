@@ -15,9 +15,14 @@ export async function POST() {
     await supabase.auth.signOut().catch(() => null);
   }
   const res = Response.json({ ok: true });
+  // The clearing cookie must match the attributes setTotpCookie() uses
+  // (Secure in production, Path=/, SameSite=Lax, HttpOnly) or the browser
+  // keeps the production cookie and the admin stays "verified" after
+  // sign-out (M3).
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
   res.headers.append(
     "Set-Cookie",
-    `${TOTP_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
+    `${TOTP_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`,
   );
   return res;
 }

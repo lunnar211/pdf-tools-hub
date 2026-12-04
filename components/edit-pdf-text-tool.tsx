@@ -28,7 +28,7 @@ import {
   type TextLine,
   type TextEdit,
 } from "@/lib/edit-pdf-text";
-import { countToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
+import { countToolUse, refundToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 type Zoom = "fit" | 1 | 1.5 | 2;
@@ -329,6 +329,7 @@ export function EditPdfTextTool() {
       void saveToHistory("edit-pdf-text", name, blob);
       downloadBlob(blob, name);
     } catch (err) {
+      void refundToolUse("edit-pdf-text");
       setError(err instanceof Error ? err.message : "Conversion failed. Please try again.");
     } finally {
       setBusy(false);

@@ -81,7 +81,12 @@ function inflatePixels(
   channels: number,
   predictor: number,
 ): Buffer {
-  const inflated = inflateSync(bytes);
+  // M11: bound the inflation — a hostile Width/Height can otherwise make
+  // inflateSync + Buffer.alloc blow up memory (zip-bomb style). The
+  // expected output is exactly the pixel data plus one predictor byte
+  // per row; anything larger is rejected.
+  const expected = width * height * channels + height;
+  const inflated = inflateSync(bytes, { maxOutputLength: expected + 1024 });
   const rowBytes = width * channels;
   if (predictor < 10) return Buffer.from(inflated);
   // PNG predictors: each row starts with a filter-type byte (0 None, 1 Sub,
@@ -151,7 +156,7 @@ function drawnWidthsForPage(page: ReturnType<PDFDocument["getPages"]>[number]): 
     try {
       const bytes = stream.getContents();
       try {
-        text = inflateSync(bytes).toString("latin1");
+        text = inflateSync(bytes, { maxOutputLength: 10 * 1024 * 1024 }).toString("latin1");
       } catch {
         text = Buffer.from(bytes).toString("latin1");
       }
@@ -228,6 +233,12 @@ export async function downsamplePdfImages(doc: PDFDocument, targetDpi: number): 
       const height = asNumber(dict.get(PDFName.of("Height")));
       const bits = asNumber(dict.get(PDFName.of("BitsPerComponent")));
       if (!width || !height || width <= 0 || height <= 0 || bits !== 8) {
+        stats.skipped++;
+        continue;
+      }
+      // M11: reject absurd declared dimensions before any allocation —
+      // 100 megapixels is far above anything a page can show.
+      if (width * height > 100_000_000) {
         stats.skipped++;
         continue;
       }

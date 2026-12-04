@@ -17,6 +17,23 @@ import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { totpCookieFresh, TOTP_COOKIE_NAME } from "./lib/totp-session";
 
+// Copy every Set-Cookie from `from` onto `to` (used when a redirect must
+// carry the session cookies the Supabase client just refreshed — M4).
+function copyCookies(from: NextResponse, to: NextResponse): NextResponse {
+  for (const cookie of from.cookies.getAll()) {
+    to.cookies.set(cookie.name, cookie.value, {
+      path: cookie.path,
+      expires: cookie.expires,
+      maxAge: cookie.maxAge,
+      domain: cookie.domain,
+      secure: cookie.secure,
+      httpOnly: cookie.httpOnly,
+      sameSite: cookie.sameSite as "lax" | "strict" | "none" | undefined,
+    });
+  }
+  return to;
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdmin = pathname.startsWith("/admin");
@@ -25,7 +42,10 @@ export async function proxy(req: NextRequest) {
   const isOnboarding = pathname === "/onboarding" || pathname.startsWith("/onboarding");
   if (!isAdmin && !isAccount && !isDashboard && !isOnboarding) return NextResponse.next();
 
-  let response = NextResponse.next({ request: req });
+  // ONE response object for the whole request: setAll() only adds cookies
+  // to it, never reassigns it (the old forEach reassignment dropped all
+  // but the last refreshed cookie — M4).
+  const response = NextResponse.next({ request: req });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const signin = new URL("/signin", req.url);
@@ -39,7 +59,6 @@ export async function proxy(req: NextRequest) {
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value, options }) => {
           req.cookies.set(name, value);
-          response = NextResponse.next({ request: req });
           response.cookies.set(name, value, options);
         });
       },
@@ -52,7 +71,7 @@ export async function proxy(req: NextRequest) {
   } catch {
     user = null;
   }
-  if (!user) return NextResponse.redirect(signin);
+  if (!user) return copyCookies(response, NextResponse.redirect(signin));
 
   if (isAdmin) {
     if (pathname === "/admin/verify-2fa" || pathname === "/admin/setup-2fa") {
@@ -61,7 +80,7 @@ export async function proxy(req: NextRequest) {
     // Fast TOTP gate; the admin layout re-checks role + TOTP server-side,
     // so a non-admin with a stray cookie still never sees an admin page.
     if (!totpCookieFresh(req.cookies.get(TOTP_COOKIE_NAME)?.value)) {
-      return NextResponse.redirect(new URL("/admin/verify-2fa", req.url));
+      return copyCookies(response, NextResponse.redirect(new URL("/admin/verify-2fa", req.url)));
     }
     return response;
   }

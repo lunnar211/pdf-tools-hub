@@ -53,7 +53,7 @@ device. Server fallback exists ONLY for JPG/PNG files the browser cannot decode
 Guests: 20 conversions per day per IP (existing behavior, unchanged).
 Signed-in FREE accounts: 100/day. PREMIUM: 1000/day. Limits are editable in
 `/admin/settings` (SiteSetting quotas) and enforced by counting the user's Job
-rows for today; guests keep the per-IP limit. PDFs up to 25 MB; images up to
+rows for today; guests keep the per-IP limit. PDFs up to 4.5 MB on server tools (Vercel serverless body cap) and 25 MB in browser tools; images up to
 10 MB each (max 20 per request).
 
 ## Rate limiting
@@ -209,8 +209,8 @@ are hardcoded; all configuration comes from `process.env`.
 ## Tests
 
 ```bash
-npm test        # vitest (51 tests): age gates, TOTP/security, file validation, Paddle signatures, settings defaults, redirect validation, TOTP-cookie signing, magic-byte detection incl. WebP/BMP/HEIC, image-PDF page-size/layout/estimate math, next-tool mapping, IndexedDB history + expiry
-npx playwright test  # chromium (25 tests): public pages, tool pages, logged-out admin/account redirects, cookie banner, sitemap, unauthenticated auth-surface + callback open-redirect rejection, browser image-to-PDF conversion incl. EXIF rotation + per-file errors, merge (server), pdf-to-jpg, rotate, organize, watermark, page numbers, usage-counter API, pricing/guides/landing pages, OCR end-to-end
+npm test        # vitest (99 tests): age gates, TOTP/security, file validation, Paddle signatures, settings defaults, redirect validation, TOTP-cookie signing + user binding + fail-closed keys, IP handling, split-range overlap, entity decoding, filename* headers
+npx playwright test  # chromium (41 tests): public pages, tool pages, logged-out admin/account redirects, cookie banner, sitemap, unauthenticated auth-surface + callback open-redirect rejection, admin TOTP-gate API checks, browser image-to-PDF conversion incl. EXIF rotation + per-file errors, merge (server), pdf-to-jpg, rotate, organize, watermark, page numbers, usage-counter API, pricing/guides/landing pages, OCR end-to-end
 ```
 
 ## Deploy

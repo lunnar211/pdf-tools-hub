@@ -22,7 +22,7 @@ import {
   type ImagePdfOptions,
   type PdfImageItem,
 } from "@/lib/image-pdf";
-import { countToolUse, saveToHistory } from "@/lib/client-tool";
+import { countToolUse, refundToolUse, saveToHistory } from "@/lib/client-tool";
 
 type Item = {
   id: string;
@@ -250,6 +250,7 @@ export function ImageToPdfTool() {
         : "images.pdf";
       finish(bytes, name);
     } catch (err) {
+      void refundToolUse("image-to-pdf");
       setError(err instanceof Error ? err.message : "Conversion failed. Please try again.");
       setPhase("error");
     }
@@ -273,8 +274,26 @@ export function ImageToPdfTool() {
         setFallbackBusy(false);
         return;
       }
+      // M5: the server fallback shares the ~4.5 MB Vercel body cap — send
+      // only the files that fit it, and say so plainly for the rest.
+      const MAX_SERVER_TOTAL = Math.floor(4.5 * 1024 * 1024);
+      const fitting: File[] = [];
+      let fittingBytes = 0;
+      for (const f of serverFiles) {
+        if (fittingBytes + f.size > MAX_SERVER_TOTAL) break;
+        fitting.push(f);
+        fittingBytes += f.size;
+      }
+      if (fitting.length === 0) {
+        setError("Those images are too large for the server fallback (4.5 MB total). Convert them in your browser instead.");
+        setFallbackBusy(false);
+        return;
+      }
+      if (fitting.length < serverFiles.length) {
+        setError(`Only ${fitting.length} of ${serverFiles.length} failed files fit the server fallback (4.5 MB total); the rest were not sent.`);
+      }
       const data = new FormData();
-      serverFiles.forEach((f) => data.append("files", f));
+      fitting.forEach((f) => data.append("files", f));
       const res = await fetch("/api/image-to-pdf", { method: "POST", body: data });
       if (!res.ok) {
         const j = await res.json().catch(() => null);
@@ -626,6 +645,11 @@ function LegacyServerForm() {
     e.preventDefault();
     if (files.length === 0) {
       setError("Please choose a file first.");
+      return;
+    }
+    if (files.reduce((s, f) => s + f.size, 0) > Math.floor(4.5 * 1024 * 1024)) {
+      setError("Those images together are too large for the server (4.5 MB total). Convert them in your browser instead.");
+      setPhase("error");
       return;
     }
     setPhase("building");

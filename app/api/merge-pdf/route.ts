@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, MAX_PDF_BYTES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, MAX_SERVER_BYTES } from "@/lib/files";
 import { getFiles, genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -17,10 +17,13 @@ export async function POST(req: Request) {
     if (error) return error;
     const parsed = schema.safeParse({ files });
     if (!parsed.success) return errorResponse("Add at least 2 PDFs to merge.", 400);
+    // M5: the whole request body must fit Vercel's ~4.5 MB serverless cap.
+    const totalBytes = files.reduce((s, f) => s + f.size, 0);
+    if (totalBytes > MAX_SERVER_BYTES) return errorResponse("The files together are too large for merging (maximum 4.5 MB in total).", 400);
     const out = await PDFDocument.create();
     for (const file of files) {
       const buf = Buffer.from(await file.arrayBuffer());
-      const bad = validateUpload(buf, file.type, ["pdf"], MAX_PDF_BYTES);
+      const bad = validateUpload(buf, file.type, ["pdf"], MAX_SERVER_BYTES);
       if (bad) return errorResponse(bad, 400);
       const src = await PDFDocument.load(new Uint8Array(buf));
       const pages = await out.copyPages(src, src.getPageIndices());

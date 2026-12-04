@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession, audit, canManageUsers, canEditMoney, canEditSettings } from "@/lib/admin";
+import { requireTotpAdmin, audit, canManageUsers, canEditMoney, canEditSettings } from "@/lib/admin";
 import { hashIp } from "@/lib/security";
 
 async function requireDb() {
@@ -18,7 +18,7 @@ function fail(message: string) {
 }
 
 export async function suspendUser(userId: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return fail("Not allowed.");
   const db = await requireDb();
   await db.user.update({ where: { id: userId }, data: { status: "SUSPENDED" } });
@@ -28,7 +28,7 @@ export async function suspendUser(userId: string) {
 }
 
 export async function unsuspendUser(userId: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return fail("Not allowed.");
   const db = await requireDb();
   await db.user.update({ where: { id: userId }, data: { status: "ACTIVE" } });
@@ -38,11 +38,14 @@ export async function unsuspendUser(userId: string) {
 }
 
 export async function deleteUser(userId: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return fail("Not allowed.");
   if (userId === admin.userId) return fail("You cannot delete your own admin account from here.");
   const db = await requireDb();
-  await db.auditLog.deleteMany({ where: { actorId: userId } });
+  // Keep the audit trail: null out the actor instead of deleting the rows
+  // about this user (M12 — deleting them would erase the record of what
+  // they did as an admin or user).
+  await db.auditLog.updateMany({ where: { actorId: userId }, data: { actorId: null } });
   await db.user.delete({ where: { id: userId } });
   await audit(admin.userId, "user.delete", "User", userId);
   revalidatePath("/admin/users");
@@ -50,7 +53,7 @@ export async function deleteUser(userId: string) {
 }
 
 export async function changePlan(userId: string, plan: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return fail("Not allowed.");
   if (plan !== "FREE" && plan !== "PREMIUM") return fail("Invalid plan.");
   const db = await requireDb();
@@ -61,7 +64,7 @@ export async function changePlan(userId: string, plan: string) {
 }
 
 export async function resetLimits(userId: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return fail("Not allowed.");
   const db = await requireDb();
   const start = new Date();
@@ -73,7 +76,7 @@ export async function resetLimits(userId: string) {
 }
 
 export async function addNote(userId: string, formData: FormData) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || (admin.adminRole !== "SUPER" && admin.adminRole !== "SUPPORT")) return void fail("Not allowed.");
   const note = String(formData.get("note") ?? "").trim().slice(0, 2000);
   if (!note) return void fail("Note is empty.");
@@ -85,24 +88,30 @@ export async function addNote(userId: string, formData: FormData) {
 }
 
 export async function blockIp(formData: FormData) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return void fail("Not allowed.");
   const ip = String(formData.get("ip") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
   if (!ip) return void fail("IP is required.");
   const db = await requireDb();
+  let ipHash: string;
+  try {
+    ipHash = hashIp(ip);
+  } catch {
+    return void fail("IP blocking is not configured (TOTP_ENCRYPTION_KEY missing).");
+  }
   await db.blockedIp.upsert({
-    where: { ipHash: hashIp(ip) },
-    create: { ipHash: hashIp(ip), reason: reason || null, blockedBy: admin.userId },
+    where: { ipHash },
+    create: { ipHash, reason: reason || null, blockedBy: admin.userId },
     update: { reason: reason || null, blockedBy: admin.userId },
   });
-  await audit(admin.userId, "ip.block", "BlockedIp", hashIp(ip).slice(0, 12));
+  await audit(admin.userId, "ip.block", "BlockedIp", ipHash.slice(0, 12));
   revalidatePath("/admin/usage");
   return;
 }
 
 export async function unblockIp(id: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canManageUsers(admin.adminRole)) return void fail("Not allowed.");
   const db = await requireDb();
   await db.blockedIp.delete({ where: { id } });
@@ -112,7 +121,7 @@ export async function unblockIp(id: string) {
 }
 
 export async function saveSettings(formData: FormData) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canEditSettings(admin.adminRole)) return void fail("Not allowed.");
   const db = await requireDb();
   const keys = [
@@ -133,7 +142,7 @@ export async function saveSettings(formData: FormData) {
 }
 
 export async function addExpense(formData: FormData) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canEditMoney(admin.adminRole)) return void fail("Not allowed.");
   const db = await requireDb();
   const category = String(formData.get("category") ?? "").trim().slice(0, 100);
@@ -152,7 +161,7 @@ export async function addExpense(formData: FormData) {
 }
 
 export async function deleteExpense(id: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || !canEditMoney(admin.adminRole)) return void fail("Not allowed.");
   const db = await requireDb();
   await db.expense.delete({ where: { id } });
@@ -162,7 +171,7 @@ export async function deleteExpense(id: string) {
 }
 
 export async function replySupport(id: string, formData: FormData) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || (admin.adminRole !== "SUPER" && admin.adminRole !== "SUPPORT")) return void fail("Not allowed.");
   const reply = String(formData.get("reply") ?? "").trim().slice(0, 5000);
   if (!reply) return void fail("Reply is empty.");
@@ -174,7 +183,7 @@ export async function replySupport(id: string, formData: FormData) {
 }
 
 export async function closeSupport(id: string) {
-  const admin = await getAdminSession();
+  const admin = await requireTotpAdmin();
   if (!admin || (admin.adminRole !== "SUPER" && admin.adminRole !== "SUPPORT")) return void fail("Not allowed.");
   const db = await requireDb();
   await db.supportMessage.update({ where: { id }, data: { status: "CLOSED" } });

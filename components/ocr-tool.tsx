@@ -11,7 +11,7 @@ import { ToolResult } from "./tool-result";
 import { PDF_KINDS, formatBytes } from "@/lib/file-detect";
 import { fileToBytes, renderPdfPagesToJpegs, countPdfPages } from "@/lib/pdf-client";
 import { recognizeImage, buildSearchablePdf, terminateOcrWorker, type OcrPageResult } from "@/lib/ocr";
-import { countToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
+import { countToolUse, refundToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
 
 export const OCR_PAGE_CAP = 10;
 
@@ -103,6 +103,7 @@ export function OcrTool() {
       void saveToHistory("ocr-pdf", name, blob);
       downloadBlob(blob, name);
     } catch (err) {
+      void refundToolUse("ocr-pdf");
       setError(err instanceof Error ? err.message : "OCR failed. Please try again.");
     } finally {
       setBusy(false);

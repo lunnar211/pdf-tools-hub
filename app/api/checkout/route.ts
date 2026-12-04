@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { canBuyPaid } from "@/lib/age";
 import { createCheckoutUrl, paddleConfigured } from "@/lib/paddle";
+import { getClientIp, checkGenericRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,9 +13,15 @@ export const runtime = "nodejs";
 // customData carries both the Prisma userId and the Supabase user id, so
 // the webhook can resolve the buyer by supabaseId first (see
 // /api/webhooks/paddle).
-export async function POST() {
+export async function POST(req: Request) {
   const { supabaseUser, dbUser: user } = await getCurrentUser();
   if (!supabaseUser) return Response.json({ error: "Sign in to upgrade." }, { status: 401 });
+  // M7: each POST mints a Paddle customer + transaction — rate limit per
+  // IP and per user (5/hour each) so a click storm cannot mint endlessly.
+  const ipLimit = await checkGenericRateLimit(`checkout-ip:${getClientIp(req)}`, 5, 60 * 60 * 1000);
+  if (!ipLimit.allowed) return Response.json({ error: "Too many checkout attempts. Please try again later." }, { status: 429 });
+  const userLimit = await checkGenericRateLimit(`checkout-user:${supabaseUser.id}`, 5, 60 * 60 * 1000);
+  if (!userLimit.allowed) return Response.json({ error: "Too many checkout attempts. Please try again later." }, { status: 429 });
   if (!paddleConfigured()) {
     return Response.json({ error: "Checkout is not configured yet." }, { status: 503 });
   }

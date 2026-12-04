@@ -9,7 +9,7 @@ import { UploadZone } from "./upload-zone";
 import { LimitCounter } from "./limit-counter";
 import { ToolResult } from "./tool-result";
 import { PDF_KINDS } from "@/lib/file-detect";
-import { countToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
+import { countToolUse, refundToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
 import type { ToolSlug } from "@/lib/site";
 
 export function SimplePdfTool({
@@ -67,6 +67,7 @@ export function SimplePdfTool({
       // Also trigger the download immediately (the result card keeps a copy).
       downloadBlob(blob, filename);
     } catch (err) {
+      void refundToolUse(tool);
       setError(err instanceof Error ? err.message : "Conversion failed. Please try again.");
     } finally {
       setBusy(false);

@@ -32,9 +32,65 @@ export async function countJobsToday(userId: string): Promise<number> {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   try {
-    return await prisma.job.count({ where: { userId, createdAt: { gte: start } } });
+    // M8: only SUCCESSFUL conversions consume quota. FAILED rows are a
+    // log, not a charge — a failed conversion must not burn a unit.
+    return await prisma.job.count({ where: { userId, status: "SUCCESS", createdAt: { gte: start } } });
   } catch {
     return 0;
+  }
+}
+
+/**
+ * M8: atomically consume one signed-in quota unit as far as the stack
+ * allows — the count check and the Job insert run in one DB transaction,
+ * so two concurrent requests cannot both pass the gate and both charge.
+ * Returns true when a unit was consumed, false when the quota is exhausted.
+ * (Guest quota is already atomic via the Redis/memory counter in the gate.)
+ */
+export async function tryConsumeJob(
+  userId: string,
+  tool: string,
+  quota: number,
+  inputSummary?: string,
+): Promise<boolean> {
+  if (!prisma) return true;
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const used = await tx.job.count({ where: { userId, status: "SUCCESS", createdAt: { gte: start } } });
+      if (used >= quota) return false;
+      await tx.job.create({
+        data: { userId, tool, status: "SUCCESS", inputSummary: inputSummary?.slice(0, 200) ?? null },
+      });
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * M8: refund one previously charged unit — delete the most recent SUCCESS
+ * Job row for this user/tool today. Used when a browser conversion that
+ * was already charged reports failure (POST /api/usage/refund). Guests
+ * cannot be refunded this way (their counter is per-IP); the row delete
+ * is best-effort and never throws.
+ */
+export async function refundLastJob(userId: string, tool: string): Promise<boolean> {
+  if (!prisma) return false;
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  try {
+    const row = await prisma.job.findFirst({
+      where: { userId, tool, status: "SUCCESS", createdAt: { gte: start } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!row) return false;
+    await prisma.job.delete({ where: { id: row.id } });
+    return true;
+  } catch {
+    return false;
   }
 }
 

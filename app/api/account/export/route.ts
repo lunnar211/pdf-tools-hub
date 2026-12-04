@@ -12,16 +12,17 @@ export async function GET() {
   if (!supabaseUser) return Response.json({ error: "Not signed in." }, { status: 401 });
   if (!prisma) return Response.json({ error: "Database not configured." }, { status: 503 });
   if (!user) return Response.json({ error: "Account not found." }, { status: 404 });
-  const [jobs, subscriptions, payments, notes] = await Promise.all([
+  const [jobs, subscriptions, payments] = await Promise.all([
     prisma.job.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
     prisma.subscription.findMany({ where: { userId: user.id } }),
     prisma.payment.findMany({ where: { userId: user.id } }),
-    prisma.adminNote.findMany({ where: { userId: user.id } }),
   ]);
   const { totpSecretEncrypted, ...safeUser } = user;
   void totpSecretEncrypted;
   return Response.json(
-    { exportedAt: new Date().toISOString(), user: safeUser, jobs, subscriptions, payments, notes },
-    { headers: { "Content-Disposition": 'attachment; filename="pdf-tools-hub-my-data.json"' } },
+    // L1: admin notes about this user are internal — they are NOT part of
+    // the user's own data export.
+    { exportedAt: new Date().toISOString(), user: safeUser, jobs, subscriptions, payments },
+    { headers: { "Content-Disposition": 'attachment; filename="pdf-tools-hub-my-data.json"; filename*=UTF-8\'\'pdf-tools-hub-my-data.json' } },
   );
 }

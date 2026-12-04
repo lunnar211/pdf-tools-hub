@@ -27,7 +27,6 @@ export default async function Page() {
     { name: "Shared database", set: Boolean(process.env.DATABASE_URL), note: "Supabase Postgres pooler string. Without it, admin pages show honest not-configured states." },
     { name: "Paddle (payments)", set: Boolean(process.env.PADDLE_API_KEY && process.env.PADDLE_PRICE_ID), note: "Checkout is hidden until Paddle is configured. Price lives in Paddle, never here." },
     { name: "Upstash (rate limiting)", set: Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN), note: "Optional. Without it, an in-memory limiter applies per server instance." },
-    { name: "Turnstile (bot check)", set: Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY), note: "Optional. Tools work without it." },
   ];
   const budget = await getSetting("api_budget_usd");
   const maintenance = await getSetting("maintenance_mode");

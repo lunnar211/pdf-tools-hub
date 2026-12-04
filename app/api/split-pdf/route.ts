@@ -1,7 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, parseRanges, rangeSchema, MAX_PDF_BYTES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, parseRanges, rangeSchema, MAX_SERVER_BYTES } from "@/lib/files";
 import { genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -24,11 +24,15 @@ export async function POST(req: Request) {
     const parsed = z.object({ ranges: rangeSchema }).safeParse({ ranges: form.get("ranges") });
     if (!parsed.success) return errorResponse("Page ranges must look like 1-3,5", 400);
     const buf = Buffer.from(await file.arrayBuffer());
-    const bad = validateUpload(buf, file.type, ["pdf"], MAX_PDF_BYTES);
+    const bad = validateUpload(buf, file.type, ["pdf"], MAX_SERVER_BYTES);
     if (bad) return errorResponse(bad, 400);
     const src = await PDFDocument.load(new Uint8Array(buf));
     const { ranges, error } = parseRanges(parsed.data.ranges, src.getPageCount());
     if (error) return errorResponse(error, 400);
+    // M9: cap total emitted pages (ranges no longer overlap, so this is a
+    // plain sum) so one request cannot amplify a small PDF into a huge ZIP.
+    const totalPages = ranges.reduce((s, [a, b]) => s + (b - a + 1), 0);
+    if (totalPages > 500) return errorResponse("Those ranges would emit too many pages (maximum 500 pages in total).", 400);
     const zip = new JSZip();
     for (const [start, end] of ranges) {
       const part = await PDFDocument.create();
@@ -37,6 +41,7 @@ export async function POST(req: Request) {
       zip.file(`pages-${start}-${end}.pdf`, await part.save());
     }
     const zipBytes = await zip.generateAsync({ type: "uint8array" });
+    if (zipBytes.length > 25 * 1024 * 1024) return errorResponse("The split output is too large (maximum 25 MB). Use smaller ranges.", 400);
     await recordCurrentUserJob("split-pdf", "SUCCESS");
     return fileResponse(zipBytes, "split-pdfs.zip", "application/zip");
   } catch (err) {

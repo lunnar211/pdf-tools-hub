@@ -3,6 +3,11 @@
 import { z } from "zod";
 
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+// Vercel serverless requests cap the whole body at ~4.5 MB. Server-side
+// tools must therefore never accept more than 4.5 MB per file OR in total
+// (M5): the 25 MB figure applies only to browser-side tools, where files
+// never leave the device.
+export const MAX_SERVER_BYTES = Math.floor(4.5 * 1024 * 1024);
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGES = 20;
 
@@ -75,6 +80,13 @@ export function parseRanges(raw: string, pageCount: number): { ranges: [number, 
     if (start < 1 || end < start || end > pageCount) {
       return { ranges: [], error: `Page range "${part}" is outside this PDF (1-${pageCount}).` };
     }
+    // M9: duplicate / overlapping ranges would re-emit the same pages
+    // into the ZIP (output amplification). Reject them.
+    for (const [s, e] of ranges) {
+      if (start <= e && s <= end) {
+        return { ranges: [], error: `Page ranges must not overlap. "${part}" overlaps ${s === e ? `page ${s}` : `pages ${s}-${e}`}.` };
+      }
+    }
     ranges.push([start, end]);
   }
   return { ranges, error: null };
@@ -85,10 +97,12 @@ export function fileResponse(
   filename: string,
   contentType: string
 ): Response {
+  const safe = sanitizeFilename(filename, "converted");
   return new Response(bytes as BodyInit, {
     headers: {
       "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${sanitizeFilename(filename, "converted")}"`,
+      // filename* carries the UTF-8 name (L3); filename stays for old clients.
+      "Content-Disposition": `attachment; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(safe)}`,
       "Cache-Control": "no-store",
     },
   });

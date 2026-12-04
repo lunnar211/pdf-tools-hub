@@ -54,7 +54,7 @@ export function ToolPage({ c, rangesField, downsampleField, reorderable, pageStr
         <ToolShell endpoint={c.endpoint} accept={c.accept} multiple={c.multiple} fieldName={c.fieldName} resultLabel={c.resultLabel}
           toolSlug={c.slug as ToolSlug}
           allowedKinds={c.slug === "word-to-pdf" ? ["zip"] : PDF_KINDS}
-          maxBytes={25 * 1024 * 1024} maxFiles={c.multiple ? 20 : 1}
+          maxBytes={Math.floor(4.5 * 1024 * 1024)} maxFiles={c.multiple ? 20 : 1} maxTotalBytes={Math.floor(4.5 * 1024 * 1024)}
           reorderable={reorderable} pageStrip={pageStrip}
           extraFields={extraFields}
         />

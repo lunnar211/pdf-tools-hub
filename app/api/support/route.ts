@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getClientIp, checkGenericRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,6 +16,10 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  // M7: unauthenticated endpoint that writes a DB row per POST — rate
+  // limit it per IP (5/hour) so it cannot be used to flood the inbox.
+  const { allowed } = await checkGenericRateLimit(`support:${getClientIp(req)}`, 5, 60 * 60 * 1000);
+  if (!allowed) return Response.json({ error: "Too many messages. Please try again later." }, { status: 429 });
   let json: unknown;
   try {
     json = await req.json();

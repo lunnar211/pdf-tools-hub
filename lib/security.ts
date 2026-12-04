@@ -6,14 +6,31 @@
 // encrypted before the Supabase switch keep decrypting if the owner reuses
 // the old value under the new name; new deployments set only
 // TOTP_ENCRYPTION_KEY (server-only, never NEXT_PUBLIC_, never committed).
+//
+// FAIL CLOSED (2026-12-04 security fix): when neither key is configured,
+// totpKey() and hashIp() THROW instead of deriving a key/salt from an
+// empty string (which anyone could recompute). Callers that are
+// best-effort (audit logging, blocked-IP lookup) already catch; callers
+// that need the key (TOTP setup/verify) surface a configuration error.
+// The owner must confirm TOTP_ENCRYPTION_KEY is actually set in Vercel
+// production — this code cannot read Vercel env values to check.
 import crypto from "node:crypto";
 
+export function totpKeyConfigured(): boolean {
+  return Boolean(process.env.TOTP_ENCRYPTION_KEY ?? process.env.AUTH_SECRET);
+}
+
 function keySecret(): string {
-  return process.env.TOTP_ENCRYPTION_KEY ?? process.env.AUTH_SECRET ?? "";
+  const secret = process.env.TOTP_ENCRYPTION_KEY ?? process.env.AUTH_SECRET ?? "";
+  if (!secret) throw new Error("TOTP_ENCRYPTION_KEY is not configured.");
+  return secret;
 }
 
 export function hashIp(ip: string, salt?: string): string {
-  const s = salt ?? (keySecret() || "unconfigured");
+  // An explicit salt is caller-supplied (tests); otherwise the configured
+  // key is the salt. Never fall back to a public constant such as
+  // "unconfigured" — that salt is computable by anyone.
+  const s = salt ?? keySecret();
   return crypto.createHash("sha256").update(`${s}:${ip}`).digest("hex");
 }
 

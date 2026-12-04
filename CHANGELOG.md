@@ -1,5 +1,29 @@
 # CHANGELOG — PDF Tools Hub
 
+## Security fixes 2026-12-04 (audit H1–H4, M1–M13, L1–L8)
+
+- **H1 — TOTP now enforced on admin APIs + actions.** New `requireTotpAdmin()` (`lib/admin.ts`) returns null unless the admin session is valid AND the TOTP step is fresh; all 4 `/api/admin/*` routes and all 14 actions in `app/admin/actions.ts` use it. New Playwright spec `tests/e2e/admin-totp.spec.ts` (3 tests).
+- **H2 — TOTP lockout.** `lib/totp-attempts.ts`: 5 consecutive failed codes lock the challenge for 15 min (Upstash Redis when configured, else in-memory); generic "too many attempts" error; success clears the count.
+- **H3 — Fail closed on missing key.** `totpSessionKey()` / `totpKey()` / `hashIp()` throw instead of deriving from `""` / `"unconfigured"`; `parseTotpVerifiedAt()` returns null when unconfigured; `totpCookieFresh()` rejects future timestamps; `/admin/verify-2fa` shows a configuration error. Owner must confirm `TOTP_ENCRYPTION_KEY` is set in Vercel production (agents cannot read Vercel env values).
+- **H4 — Real client IP.** `getClientIp()` prefers `x-real-ip`, else the LAST `x-forwarded-for` entry (Vercel appends the real IP at the end); never the first entry.
+- **M1 — Paddle webhook verifies price.** `verifyTransactionPremium()` / `verifySubscriptionPremium()` (`lib/paddle.ts`) check items' price id against `PADDLE_PRICE_ID` (or a server-to-server lookup) and totals vs the price fetched from Paddle; Premium only for status `active` (trialing/past_due stay FREE); unknown `custom_data` user ids are skipped.
+- **M2 — TOTP cookie bound to the user.** Cookie value is now `<supabaseUserId>.<ts>.<HMAC>`; `getAdminSession()` verifies the bound id matches the session. Old two-part cookies are rejected (admins re-verify once).
+- **M3 — Sign-out clears the TOTP cookie in production** (Secure + Path=/ + SameSite=Lax + HttpOnly, matching `setTotpCookie()`).
+- **M4 — proxy.ts keeps all refreshed cookies.** One `NextResponse` for the whole request; refreshed cookies are copied onto redirect responses.
+- **M5 — 4.5 MB server cap, enforced.** `MAX_SERVER_BYTES` (4.5 MB) per file on all 5 server routes + total cap for merge and image-to-PDF fallback; `ToolPage` passes 4.5 MB per file + total; homepage/FAQ wording fixed ("4.5 MB on server tools, 25 MB in browser tools").
+- **M6 — TOTP reset needs the current step.** `startTotpSetup()` requires a fresh TOTP cookie or a valid current code before replacing an existing secret; the reset is audit-logged.
+- **M7 — Support + checkout rate-limited** (5/hour per IP; checkout also 5/hour per user) via a generic limiter in `lib/rate-limit.ts`.
+- **M8 — Quota race + failed conversions.** `countJobsToday()` counts SUCCESS only; `countUsage()` consumes atomically via a Prisma transaction (`tryConsumeJob`); new `POST /api/usage/refund` + `refundToolUse()` wired into all browser tools' failure paths.
+- **M9 — Split/page caps.** `parseRanges()` rejects duplicate/overlapping ranges; split caps at 500 emitted pages + 25 MB ZIP; PDF-to-Word caps at 200 pages.
+- **M10 — Onboarding gate enforced.** New `app/account/layout.tsx` + `app/dashboard/layout.tsx` redirect signed-in, ACTIVE, not-age-confirmed users to `/onboarding`.
+- **M11 — Downsample bounds.** `inflateSync` gets `maxOutputLength`; images over 100 MP are skipped before allocation; content-stream inflation capped at 10 MB.
+- **M12 — Audit trail survives deletion.** Account delete, admin `deleteUser`, and under-13 onboarding delete null out `actorId` instead of deleting audit rows.
+- **M13 — Turnstile row removed** from `/admin/providers` (advertised but never implemented; Turnstile itself was NOT implemented).
+- **L1–L5, L7:** account export excludes admin notes; Word-to-PDF decodes named/decimal/hex entities; `Content-Disposition` gains `filename*` UTF-8; webhook validates event shape up front (400 on malformed) and verifies the resolved user exists; checkout reuses the stored Paddle customer id; `console.error("PDF_TO_WORD_ERROR", …)` removed.
+- **L6:** in-memory rate-limit fallback is per-instance (unchanged, documented) — set `UPSTASH_REDIS_REST_URL`/`TOKEN` in production. **L8:** CSP `unsafe-inline` unchanged (accepted, standard for Next.js).
+- **Lint:** `public/tesseract/**` (vendored OCR glue) is now ignored by ESLint — its pre-existing style errors made `npm run lint` exit 1; no vendored code was changed.
+- **Verification this run:** `npm test` 99/99 passed; `npm run lint` exit 0 (0 errors, 5 pre-existing warnings); `npm run build` exit 0; Playwright 39 passed / 41 — the 2 failures are pre-existing and unrelated (`motion.spec.ts` expects a homepage heading "Every tool on one page" that the homepage does not render — it renders "Every tool on the desk"; `tools.spec.ts:270` landing-page heading). Live probes on a local production build: split overlap → 400, valid split → 200 with `filename*`, admin exports → 403 logged out / with a forged cookie. `npm audit` still cannot run in this sandbox (registry policy denial) — owner must run it elsewhere. Live TOTP/API checks with a real admin session still need the owner (no live admin login exists in this sandbox).
+
 ## supabase-dashboard (branch, not merged)
 
 - **One admin identity (same as LeadsForceGen).** Admin access on every site is

@@ -1,7 +1,7 @@
 import mammoth from "mammoth";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, outputName, MAX_PDF_BYTES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, outputName, MAX_SERVER_BYTES } from "@/lib/files";
 import { getFiles, genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -11,6 +11,28 @@ export const runtime = "nodejs";
 const schema = z.object({ file: z.instanceof(File) });
 
 type Block = { kind: "h1" | "h2" | "h3" | "p"; segments: { text: string; bold: boolean; italic: boolean }[] };
+
+// L2: decode the common HTML entities mammoth can emit (named, decimal
+// and hex numeric), not just the four the old code handled.
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", reg: "®",
+  trade: "™", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’",
+  ldquo: "“", rdquo: "”", laquo: "«", raquo: "»", times: "×", divide: "÷",
+  plusmn: "±", deg: "°", micro: "µ", para: "¶", sect: "§", bull: "•",
+  ensp: " ", emsp: " ", thinsp: " ",
+};
+export function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, n) => {
+      const cp = parseInt(n, 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => {
+      const cp = parseInt(n, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&([a-zA-Z]+);/g, (_, name) => NAMED_ENTITIES[name] ?? `&${name};`);
+}
 
 function parseHtml(html: string): Block[] {
   const blocks: Block[] = [];
@@ -23,7 +45,7 @@ function parseHtml(html: string): Block[] {
     const segRe = /<(strong|b|em|i)>([\s\S]*?)<\/\1>|([^<]+)/gi;
     let s: RegExpExecArray | null;
     while ((s = segRe.exec(inner))) {
-      const text = (s[2] ?? s[3] ?? "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
+      const text = decodeEntities(s[2] ?? s[3] ?? "");
       if (!text) continue;
       segments.push({ text, bold: s[1] === "strong" || s[1] === "b", italic: s[1] === "em" || s[1] === "i" });
     }
@@ -42,7 +64,7 @@ export async function POST(req: Request) {
     const parsed = schema.safeParse({ file });
     if (!parsed.success) return errorResponse("No file was uploaded.", 400);
     const buf = Buffer.from(await file.arrayBuffer());
-    const bad = validateUpload(buf, file.type, ["docx"], MAX_PDF_BYTES);
+    const bad = validateUpload(buf, file.type, ["docx"], MAX_SERVER_BYTES);
     if (bad) return errorResponse(bad, 400);
     const { value: html } = await mammoth.convertToHtml({ buffer: buf });
     const blocks = parseHtml(html);

@@ -1,5 +1,57 @@
 # Security Report — PDF Tools Hub (auth + admin + Paddle build)
 
+## ADDENDUM 2026-12-04 — audit fixes (H1–H4, M1–M13, L1–L8)
+
+A read-only audit of HEAD b23a485 found the issues below; all were fixed
+in this change (see CHANGELOG.md "Security fixes 2026-12-04" for the
+file-by-file list). Verified this run: `npm run build` exit 0, `npm run
+lint` exit 0 (0 errors, 5 pre-existing warnings), `npm test` 99/99 passed
+(17 files, incl. new `security-fixes.test.ts` + extended
+`totp-session.test.ts`), Playwright 39 passed / 41 — the 2 failures are
+pre-existing and unrelated to this change (`motion.spec.ts` expects a
+homepage heading "Every tool on one page" that the homepage does not
+render — it renders "Every tool on the desk"; `tools.spec.ts:270` landing
+heading). Live probes on a local production build (no DATABASE_URL, no
+Supabase/Paddle env): split with overlapping ranges → 400 "must not
+overlap", valid split → 200 with `filename*=UTF-8''…`, `/api/admin/*` →
+403 logged out and with a forged TOTP cookie, `/account` → 307 logged
+out, malformed Paddle webhook (no signature) → 400.
+
+What changed, in short: TOTP is now required on every admin API route
+and server action (`requireTotpAdmin()`); TOTP verification locks for 15
+min after 5 failures; missing `TOTP_ENCRYPTION_KEY` fails closed
+(everything TOTP-related throws/returns null instead of deriving a key
+from `""`); the TOTP cookie is bound to the Supabase user id and rejects
+future timestamps; the client IP is taken from `x-real-ip` / the last
+`x-forwarded-for` entry; the Paddle webhook verifies price id +
+amount/currency server-to-server and grants Premium only for `active`;
+sign-out clears the TOTP cookie in production; the proxy keeps all
+refreshed cookies; server tools enforce the 4.5 MB cap per file and in
+total; TOTP secret reset needs the current step; support/checkout are
+rate-limited; signed-in quota is consumed atomically and FAILED jobs no
+longer burn quota (with a refund endpoint for failed browser
+conversions); split/pdf-to-word are capped; the onboarding gate is
+enforced by layouts; downsample inflation is bounded; account deletion
+keeps audit rows (actor nulled); the Turnstile row was removed; account
+export excludes admin notes; entity decoding, `filename*`, webhook shape
+validation, Paddle customer reuse, and the pdf-to-word console.error
+were fixed. CSP `unsafe-inline` is unchanged (accepted risk, L8).
+
+Still NOT proven (owner steps required): `TOTP_ENCRYPTION_KEY` actually
+set in Vercel production (this code cannot read Vercel env values — an
+admin must confirm it, and any admin whose cookie predates this deploy
+re-verifies once, since old two-part TOTP cookies are now rejected);
+live admin login + TOTP setup/verify with a real admin session (incl.
+the positive H1 case: a real session WITHOUT a TOTP cookie must get
+403 on `/api/admin/*`); live Paddle sandbox checkout/webhook/replay with
+real keys (the price-verification path is new code and unproven against
+live Paddle payloads — a real transaction.completed should be watched in
+`/admin/logs` after deploy); `npm audit` (sandbox registry still denies
+the audit endpoint — run it on an unblocked registry); Upstash env vars
+in production (L6: without them the rate limiter and TOTP lockout are
+per-instance in-memory, same limitation as before).
+
+
 Scope: ONLY code added or changed in this build, plus the pre-existing tool
 routes it touches. Date: 2026-11-01. Verdict after fixes: **zero critical/high
 issues found**. Items that could not be fully proven without owner resources

@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
-import { validateUpload, fileResponse, errorResponse, MAX_PDF_BYTES } from "@/lib/files";
+import { validateUpload, fileResponse, errorResponse, MAX_SERVER_BYTES } from "@/lib/files";
 import { getFiles, genericError } from "@/lib/api-helpers";
 import { toolGate } from "@/lib/tool-gate";
 import { recordCurrentUserJob } from "@/lib/jobs";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     const parsed = schema.safeParse({ file, downsample: form?.get("downsample") ?? undefined });
     if (!parsed.success) return errorResponse("Invalid image quality option.", 400);
     const buf = Buffer.from(await file.arrayBuffer());
-    const bad = validateUpload(buf, file.type, ["pdf"], MAX_PDF_BYTES);
+    const bad = validateUpload(buf, file.type, ["pdf"], MAX_SERVER_BYTES);
     if (bad) return errorResponse(bad, 400);
     const doc = await PDFDocument.load(new Uint8Array(buf));
     let downsampled = 0;

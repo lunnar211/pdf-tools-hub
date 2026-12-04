@@ -33,6 +33,8 @@ export async function submitOnboarding(formData: FormData): Promise<OnboardingRe
     // service-role key is introduced for this (see COMPLIANCE_CHECKLIST.md):
     // the client signs the user out, and the owner deletes the Auth identity
     // from the dashboard on request. The site keeps no under-13 data.
+    // M12 (same rule as account delete): keep audit rows, null the actor.
+    await prisma.auditLog.updateMany({ where: { actorId: user.id }, data: { actorId: null } });
     await prisma.user.delete({ where: { id: user.id } });
     return { ok: true, gate: "deleted-under13" };
   }

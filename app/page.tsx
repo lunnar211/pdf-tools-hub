@@ -30,7 +30,7 @@ export default function Home() {
             <Link href="/merge-pdf" className="inline-flex min-h-[44px] items-center rounded-lg border-2 border-[#0d9488] px-5 py-2.5 font-semibold text-[#0f766e] hover:bg-white dark:text-[#5eead4]">Merge PDFs</Link>
           </div>
           <p className="mt-4 font-mono text-sm text-slate-600 dark:text-slate-300">report.pdf · 3 pages · 2.1 MB — that is all a file is here: pages, not data.</p>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Free for guests: around 20 conversions a day (fair-use guideline). PDFs up to 25 MB. Sign in free for a tracked 100 a day.</p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Free for guests: around 20 conversions a day (fair-use guideline). PDFs up to 4.5 MB on server tools, 25 MB in browser tools. Sign in free for a tracked 100 a day.</p>
           <ul className="mt-4 flex flex-wrap gap-3" aria-label="Trust stamps">
             <li><span className="stamp">No watermark</span></li>
             <li><span className="stamp">Browser tools never upload</span></li>
@@ -93,7 +93,7 @@ export default function Home() {
           {[
             { q: "Is PDF Tools Hub really free?", a: "Yes, for everyday use: around 20 conversions a day for guests as a fair-use guideline, no account needed. Signing in (free) gives a tracked 100 a day. Premium raises the limit to 1,000 a day and removes ads — see Pricing. Payments go through Paddle's secure checkout; nothing on this site collects payment details." },
             { q: "Do you keep my files?", a: "No. Browser tools never upload your files at all. Server tools process them in memory only — nothing is written to disk — and they are gone when the response ends. They are never listed publicly or shared." },
-            { q: "What size files can I convert?", a: "PDFs up to 25 MB, and images up to 10 MB each (max 20 per request)." },
+            { q: "What size files can I convert?", a: "PDFs up to 4.5 MB on server tools, 25 MB in browser tools, and images up to 10 MB each (max 20 per request)." },
             { q: "Will a PDF to Word conversion look identical?", a: "No — text is preserved and larger text becomes headings, but layout, images and tables are approximated. Each tool page states its fidelity limit plainly." },
             { q: "Can I password-protect or unlock a PDF here?", a: "No, and that is deliberate. Real PDF encryption is not supported by the libraries this site uses (pdf-lib cannot encrypt or open encrypted PDFs), so a password field here would be fake security. No fake lock is offered." },
           ].map((f, i) => (

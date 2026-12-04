@@ -71,7 +71,53 @@ export async function peekRateLimit(ip: string): Promise<{ remaining: number }> 
 }
 
 export function getClientIp(req: Request): string {
+  // Vercel sets x-real-ip to the real client IP. x-forwarded-for is a
+  // client-influenced chain: Vercel APPENDS the real IP at the END, so the
+  // FIRST entry is attacker-controlled and must never be trusted. Take the
+  // last entry (closest to us) when x-real-ip is absent.
+  const real = req.headers.get("x-real-ip");
+  if (real) return real.trim();
   const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return req.headers.get("x-real-ip") || "unknown";
+  if (fwd) {
+    const parts = fwd.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return "unknown";
+}
+
+/**
+ * Generic per-key rate limit (non-tool endpoints): `limit` attempts per
+ * `windowMs`. Uses Upstash Redis when configured, otherwise an in-memory
+ * map — same fallback split (and same per-instance limitation) as the
+ * guest rate limiter above. Returns { allowed, remaining }.
+ */
+const genericMem = new Map<string, { count: number; resetAt: number }>();
+
+export async function checkGenericRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<{ allowed: boolean; remaining: number }> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (url && token) {
+    try {
+      const client = new Redis({ url, token });
+      const redisKey = `pth:rl:${key}`;
+      const count = await client.incr(redisKey);
+      if (count === 1) await client.expire(redisKey, Math.ceil(windowMs / 1000));
+      return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
+    } catch {
+      // fall through to memory
+    }
+  }
+  const now = Date.now();
+  const entry = genericMem.get(key);
+  if (!entry || now >= entry.resetAt) {
+    genericMem.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: limit - 1 };
+  }
+  if (entry.count >= limit) return { allowed: false, remaining: 0 };
+  entry.count += 1;
+  return { allowed: true, remaining: limit - entry.count };
 }

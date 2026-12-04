@@ -24,6 +24,20 @@ export async function countToolUse(tool: ToolSlug): Promise<string | null> {
   }
 }
 
+/** Refund one charged unit when a browser conversion failed after
+ *  countToolUse() already charged it (M8). Best-effort, never throws. */
+export async function refundToolUse(tool: ToolSlug): Promise<void> {
+  try {
+    await fetch("/api/usage/refund", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tool }),
+    });
+  } catch {
+    // Refund is best-effort; a failed refund must not surface as a new error.
+  }
+}
+
 /** Trigger a browser download for a blob and revoke the URL afterwards. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

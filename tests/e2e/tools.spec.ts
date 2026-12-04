@@ -271,7 +271,7 @@ test("new pages render: pricing, guides, landing, guide detail", async ({ page }
   for (const [url, heading] of [
     ["/pricing", "Simple pricing"],
     ["/guides", "Guides"],
-    ["/jpg-to-pdf", "JPG to PDF"],
+    ["/jpg-to-pdf", "Image to PDF"],
     ["/guides/phone-photos-to-pdf", "How to turn phone photos into one PDF"],
   ] as const) {
     await page.goto(url);

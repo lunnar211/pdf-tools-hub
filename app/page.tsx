@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ShieldCheck, Zap, Trash2, Sparkles, Users } from "lucide-react";
-import { SISTER_SITE_URL, LEADSFORCEGEN_URL } from "@/lib/site";
+import { SISTER_SITE_URL, LEADSFORCEGEN_URL, TOOLS } from "@/lib/site";
 
 // Heavy client pieces are code-split off the first paint: the homepage
 // ships no PDF/OCR machinery and no motion library above the fold.
@@ -9,6 +9,7 @@ const ToolGrid = dynamic(() => import("@/components/tool-grid").then((m) => m.To
 const HeroDemo = dynamic(() => import("@/components/hero-demo").then((m) => m.HeroDemo));
 const PremiumSection = dynamic(() => import("@/components/premium-section").then((m) => m.PremiumSection));
 const AdSlot = dynamic(() => import("@/components/ad-slot").then((m) => m.AdSlot));
+const HomeDropZone = dynamic(() => import("@/components/home-drop-zone").then((m) => m.HomeDropZone));
 
 export default function Home() {
   return (
@@ -17,7 +18,7 @@ export default function Home() {
       <section className="mx-auto grid max-w-6xl items-start gap-10 px-4 py-12 lg:grid-cols-2 lg:py-16">
         <div>
           <p className="font-mono text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-            The paper desk for PDF work
+            The paper desk for PDF work · {TOOLS.length} free tools
           </p>
           <h1 className="mt-2 text-4xl font-extrabold leading-tight text-slate-900 sm:text-5xl dark:text-white">
             PDF work, done in a minute, without installing anything
@@ -30,7 +31,7 @@ export default function Home() {
             <Link href="/merge-pdf" className="inline-flex min-h-[44px] items-center rounded-lg border-2 border-[#0d9488] px-5 py-2.5 font-semibold text-[#0f766e] hover:bg-white dark:text-[#5eead4]">Merge PDFs</Link>
           </div>
           <p className="mt-4 font-mono text-sm text-slate-600 dark:text-slate-300">report.pdf · 3 pages · 2.1 MB — that is all a file is here: pages, not data.</p>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Free for guests: around 20 conversions a day (fair-use guideline). PDFs up to 4.5 MB on server tools, 25 MB in browser tools. Sign in free for a tracked 100 a day.</p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Free for guests: around 20 conversions a day (fair-use guideline). PDFs up to 4.5 MB on server tools, 25 MB in browser tools. Sign in free for a tracked 100 a day. Press Ctrl+K (or Cmd+K) anywhere to jump to any tool.</p>
           <ul className="mt-4 flex flex-wrap gap-3" aria-label="Trust stamps">
             <li><span className="stamp">No watermark</span></li>
             <li><span className="stamp">Browser tools never upload</span></li>
@@ -40,8 +41,13 @@ export default function Home() {
         <HeroDemo />
       </section>
 
+      <section className="mx-auto max-w-6xl px-4 pt-2 pb-4" aria-label="Drop a PDF to start">
+        <HomeDropZone />
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-8" aria-label="All tools">
-        <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Every tool on the desk</h2>
+        <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Every tool on one page</h2>
+        <p className="mt-1 text-slate-600 dark:text-slate-300">{TOOLS.length} tools, all free for everyday use. Most run entirely in your browser — your files never leave this device.</p>
         <ToolGrid />
         <p className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
           <Link href="/image-to-pdf" className="inline-flex min-h-[44px] items-center rounded-lg border-2 border-[#99f6e4] px-4 py-2 text-[#0f766e] hover:bg-[#f0fdfa] dark:border-teal-900 dark:text-[#5eead4] dark:hover:bg-teal-950">JPG to PDF</Link>

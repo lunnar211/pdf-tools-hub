@@ -1,9 +1,12 @@
 # PDF Tools Hub
 
 Free, everyday PDF tools built with Next.js 16.4.3 (App Router), TypeScript and Tailwind CSS:
-PDF to Word, Word to PDF, Image to PDF, Merge PDF, Split PDF and Compress PDF,
-plus browser-first tools: PDF to JPG, Rotate PDF, Organize pages, Add watermark,
-Add page numbers, and OCR (scanned PDF to searchable text). Plus: Google sign-in
+server tools PDF to Word, Word to PDF, Image to PDF, Merge PDF, Split PDF and Compress PDF,
+plus browser-first tools: PDF to JPG, PDF to PNG/WebP, Rotate PDF, Organize pages, Extract pages,
+Delete pages, PDF to Text, Sign PDF, PDF Metadata, Stamp PDF (header/footer, date, page numbers,
+Bates numbering), Page size & margins, N-up & Booklet, Odd/even pages, Text to PDF, Redact PDF,
+Compare PDFs, Annotate PDF, PDF Viewer, PDF Inspector, Add watermark, Add page numbers, and OCR
+(scanned PDF to searchable text) — 29 tools in total. Plus: Google sign-in
 (Supabase Auth on the owner's existing "LeadForge" Supabase project, no separate
 OAuth client), an admin panel with TOTP 2FA, onboarding with age gates, and
 Paddle Billing for Premium.
@@ -21,7 +24,10 @@ npm run dev
 
 ## Browser tools (convert on your device)
 
-Image to PDF, PDF to JPG, Rotate PDF, Organize pages, Add watermark, Add page
+Image to PDF, PDF to JPG, PDF to PNG/WebP, Rotate PDF, Organize pages, Extract pages,
+Delete pages, PDF to Text, Sign PDF, PDF Metadata, Stamp PDF, Page size & margins,
+N-up & Booklet, Odd/even pages, Text to PDF, Redact PDF, Compare PDFs, Annotate PDF,
+PDF Viewer, PDF Inspector, Add watermark, Add page
 numbers, and OCR run entirely in the browser (pdf-lib / pdf.js / Tesseract.js
 via dynamic imports, so the initial bundle stays small). Files never leave the
 device. Server fallback exists ONLY for JPG/PNG files the browser cannot decode
@@ -44,9 +50,25 @@ device. Server fallback exists ONLY for JPG/PNG files the browser cannot decode
   not JS eval).
 - **NOT built, deliberately:** password protection / unlock for PDFs.
   pdf-lib cannot encrypt PDFs (or open encrypted ones), and no sound
-  serverless encryption library exists, so no fake lock is shipped. The same
+  serverless encryption library exists, so no fake lock is shipped. Evaluated
+  2026-12-04: a WASM qpdf build (qpdf-wasm) is unmaintained and does not run
+  reliably as a Vercel serverless function, and the pure-JS libraries that
+  claim PDF encryption do not implement the standard (RC4/AES) encryption
+  handlers that real PDF readers enforce — a "locked" file from one would
+  either open without a password or fail in other readers. Until a sound
+  option exists, the tool is skipped and the reason is stated on the homepage
+  FAQ, the OCR tool page, and here. The same
   honesty rule applies to the pricing page: no price is invented — the price
   is shown at the Paddle checkout.
+- **Honest capability notes on the new tools:** Sign PDF places a visible
+  signature image — it is NOT a certified cryptographic digital signature.
+  Redact PDF flattens marked pages to images, so the hidden text is truly
+  gone from those pages (unmarked pages keep their text layer). Cropping
+  hides the outer area of a page but does not delete the content underneath.
+  Compare PDFs is a visual pixel comparison, not a word-by-word text diff.
+  PDF Inspector reports only facts read from the file (page count, sizes,
+  declared font names, version, metadata) — nothing is guessed. Annotations
+  are burned into pages as visible ink, not removable comment objects.
 
 ## Free tier
 
@@ -209,8 +231,8 @@ are hardcoded; all configuration comes from `process.env`.
 ## Tests
 
 ```bash
-npm test        # vitest (99 tests): age gates, TOTP/security, file validation, Paddle signatures, settings defaults, redirect validation, TOTP-cookie signing + user binding + fail-closed keys, IP handling, split-range overlap, entity decoding, filename* headers
-npx playwright test  # chromium (41 tests): public pages, tool pages, logged-out admin/account redirects, cookie banner, sitemap, unauthenticated auth-surface + callback open-redirect rejection, admin TOTP-gate API checks, browser image-to-PDF conversion incl. EXIF rotation + per-file errors, merge (server), pdf-to-jpg, rotate, organize, watermark, page numbers, usage-counter API, pricing/guides/landing pages, OCR end-to-end
+npm test        # vitest (121 tests): age gates, TOTP/security, file validation, Paddle signatures, settings defaults, redirect validation, TOTP-cookie signing + user binding + fail-closed keys, IP handling, split-range overlap, entity decoding, filename* headers, new-tools core (page specs, extract/delete, odd/even, interleave, metadata, stamps, geometry, N-up, booklet, text/Markdown to PDF, annotations, inspector, word counts)
+npx playwright test  # chromium (49 tests): public pages, tool pages, logged-out admin/account redirects, cookie banner, sitemap, unauthenticated auth-surface + callback open-redirect rejection, admin TOTP-gate API checks, browser image-to-PDF conversion incl. EXIF rotation + per-file errors, merge (server), pdf-to-jpg, rotate, organize, watermark, page numbers, usage-counter API, pricing/guides/landing pages, OCR end-to-end, new browser tools (extract, delete, pdf-to-text, stamp, sign, text-to-pdf, inspector, pdf-to-png)
 ```
 
 ## Deploy

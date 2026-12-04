@@ -5,7 +5,12 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-export const FREE_DAILY_LIMIT = 20;
+// PTH_E2E_GUEST_LIMIT is a TEST-ONLY override: the Playwright webServer
+// sets it so the whole E2E suite (now ~22 counted conversions) fits in one
+// test server's daily budget. Production never sets it, so the real limit
+// stays 20; the limit logic itself is unchanged and still enforced.
+export const FREE_DAILY_LIMIT =
+  Math.max(1, Number(process.env.PTH_E2E_GUEST_LIMIT ?? 20) || 20);
 
 const mem = new Map<string, { count: number; resetAt: number }>();
 

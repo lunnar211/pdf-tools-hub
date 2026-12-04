@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { TOOLS, SISTER_SITE_URL, LEADSFORCEGEN_URL } from "@/lib/site";
 import { ThemeToggle } from "./theme-toggle";
+import { CommandPalette } from "./command-palette";
 import { LogoMark } from "./logo-mark";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -94,6 +95,7 @@ export function Navbar() {
           ) : (
             <Link href="/signin" className="flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-2 py-2 font-semibold text-slate-700 hover:bg-[#f0fdfa] sm:px-3 dark:text-slate-200 dark:hover:bg-teal-950">Sign in</Link>
           )}
+          <CommandPalette />
           <ThemeToggle />
         </div>
       </nav>

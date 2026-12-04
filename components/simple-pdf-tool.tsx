@@ -2,7 +2,7 @@
 // numbers): upload + options + quota + progress + result. The parent owns
 // the options state and supplies onConvert.
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "./ui/button";
 import { UploadZone } from "./upload-zone";
@@ -10,6 +10,7 @@ import { LimitCounter } from "./limit-counter";
 import { ToolResult } from "./tool-result";
 import { PDF_KINDS } from "@/lib/file-detect";
 import { countToolUse, refundToolUse, downloadBlob, saveToHistory } from "@/lib/client-tool";
+import { takeDroppedFile } from "@/lib/dropped-file";
 import type { ToolSlug } from "@/lib/site";
 
 export function SimplePdfTool({
@@ -34,6 +35,16 @@ export function SimplePdfTool({
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ url: string; name: string; size: number } | null>(null);
   const [counterKey, setCounterKey] = useState(0);
+
+  // File dropped on the homepage's universal drop zone arrives here
+  // (in-memory only, consumed once).
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const dropped = takeDroppedFile();
+      if (dropped && dropped.type === "application/pdf") setFiles([dropped]);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const reset = () => {
     if (result?.url.startsWith("blob:")) URL.revokeObjectURL(result.url);

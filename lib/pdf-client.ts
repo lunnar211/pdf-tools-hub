@@ -198,6 +198,77 @@ export async function renderPdfPagesToJpegs(
   return out;
 }
 
+/** Render every page to an image blob in the chosen format (PNG/JPG/WebP).
+ *  DPI is approximated via scale: 72 DPI = scale 1, 150 DPI ≈ 2.08, 300 DPI ≈ 4.17. */
+export async function renderPdfPagesToImages(
+  bytes: Uint8Array,
+  scale: number,
+  format: "png" | "jpeg" | "webp",
+  quality = 0.92,
+  onPage?: (done: number, total: number) => void,
+): Promise<Blob[]> {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  const mime = format === "png" ? "image/png" : format === "webp" ? "image/webp" : "image/jpeg";
+  const out: Blob[] = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas is not available in this browser.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, viewport }).promise;
+    const blob = await new Promise<Blob | null>((res) =>
+      canvas.toBlob(res, mime, format === "png" ? undefined : quality),
+    );
+    if (!blob) throw new Error(`Could not render page ${p} to ${format.toUpperCase()}.`);
+    out.push(blob);
+    onPage?.(p, doc.numPages);
+  }
+  return out;
+}
+
+export type ExtractedText = {
+  pages: string[];
+  full: string;
+  words: number;
+  chars: number;
+};
+
+/** Extract the real text layer of a PDF with pdf.js (no OCR — scanned
+ *  pages with no text layer return empty text, and the UI says so). */
+export async function extractPdfText(
+  bytes: Uint8Array,
+  onPage?: (done: number, total: number) => void,
+): Promise<ExtractedText> {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  const pages: string[] = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const lines: string[] = [];
+    let lastY: number | null = null;
+    for (const item of tc.items) {
+      if (!("str" in item)) continue;
+      const y = (item as { transform?: number[] }).transform?.[5];
+      if (lastY !== null && y !== undefined && Math.abs(y - lastY) > 2) lines.push("\n");
+      else if (lines.length && !lines[lines.length - 1].endsWith("\n") && !lines[lines.length - 1].endsWith(" ")) lines.push(" ");
+      lines.push(item.str);
+      if (y !== undefined) lastY = y;
+    }
+    pages.push(lines.join("").replace(/\n\s*\n/g, "\n").trim());
+    onPage?.(p, doc.numPages);
+  }
+  const full = pages.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join("\n\n");
+  const words = full.trim() ? full.trim().split(/\s+/).length : 0;
+  return { pages, full, words, chars: full.length };
+}
+
 /** Small thumbnails (longest side ≈ 220 px) as data URLs, for page grids. */
 export async function renderPageThumbnails(bytes: Uint8Array): Promise<string[]> {
   const pdfjs = await loadPdfjs();

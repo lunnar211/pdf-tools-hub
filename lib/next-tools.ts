@@ -45,4 +45,32 @@ export const NEXT_TOOLS: Record<ToolSlug, NextTool[]> = {
     { slug: "edit-pdf-text", reason: "Fix the recognised text in place" },
     { slug: "compress-pdf", reason: "Shrink the searchable file" },
   ],
+  "extract-pages": [
+    { slug: "delete-pages", reason: "Drop more pages from the result" },
+    { slug: "merge-pdf", reason: "Combine the extracted pages with another PDF" },
+  ],
+  "delete-pages": [
+    { slug: "organize-pages", reason: "Reorder the remaining pages" },
+    { slug: "compress-pdf", reason: "Shrink the cleaned-up file" },
+  ],
+  "pdf-to-text": [
+    { slug: "pdf-to-word", reason: "Turn the text into an editable document" },
+    { slug: "ocr-pdf", reason: "Your PDF was scanned? Make it searchable first" },
+  ],
+  "sign-pdf": [{ slug: "compress-pdf", reason: "Shrink the signed file for email" }],
+  "pdf-metadata": [{ slug: "pdf-inspector", reason: "Check the file's details after editing" }],
+  "stamp-pdf": [
+    { slug: "page-numbers", reason: "Add page numbers too" },
+    { slug: "watermark-pdf", reason: "Add a watermark too" },
+  ],
+  "pdf-to-png": [{ slug: "pdf-to-jpg", reason: "Need JPG instead? Convert the same pages" }],
+  "page-size": [{ slug: "compress-pdf", reason: "Shrink the resized file" }],
+  "n-up-pdf": [{ slug: "compress-pdf", reason: "Shrink the handout for sharing" }],
+  "odd-even-pages": [{ slug: "merge-pdf", reason: "Combine the result with another PDF" }],
+  "text-to-pdf": [{ slug: "merge-pdf", reason: "Combine it with other PDFs" }],
+  "redact-pdf": [{ slug: "compress-pdf", reason: "Shrink the redacted file" }],
+  "compare-pdfs": [{ slug: "pdf-inspector", reason: "Inspect either file's details" }],
+  "annotate-pdf": [{ slug: "compress-pdf", reason: "Shrink the annotated file" }],
+  "pdf-viewer": [{ slug: "pdf-inspector", reason: "Inspect this file's details" }],
+  "pdf-inspector": [{ slug: "pdf-metadata", reason: "Fix the metadata you found" }],
 };

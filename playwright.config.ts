@@ -14,5 +14,9 @@ export default defineConfig({
         url: "http://localhost:3000",
         reuseExistingServer: true,
         timeout: 120_000,
+        // Test-only guest-limit headroom (see lib/rate-limit.ts): the full
+        // suite makes ~22 counted conversions, over the real 20/day guest
+        // budget shared by one test server. Production never sets this.
+        env: { PTH_E2E_GUEST_LIMIT: "200" },
       },
 });

@@ -37,6 +37,8 @@ export const TOOL_SLUGS = [
   "annotate-pdf",
   "pdf-viewer",
   "pdf-inspector",
+  "repair-pdf",
+  "flatten-pdf",
 ] as const;
 
 export type ToolSlug = (typeof TOOL_SLUGS)[number];
@@ -76,4 +78,6 @@ export const TOOLS: ToolDef[] = [
   { slug: "annotate-pdf", title: "Annotate PDF", short: "Highlight, underline, draw and add notes — burned into the file.", icon: "pencil", family: "organise" },
   { slug: "pdf-viewer", title: "PDF Viewer", short: "Read a PDF in fullscreen with keyboard navigation.", icon: "book", family: "organise" },
   { slug: "pdf-inspector", title: "PDF Inspector", short: "Page count, paper sizes, fonts, version and metadata.", icon: "search", family: "organise" },
+  { slug: "repair-pdf", title: "Repair PDF", short: "Fix a damaged PDF that will not open — rebuilds the file, same pages.", icon: "wrench", family: "organise" },
+  { slug: "flatten-pdf", title: "Flatten PDF", short: "Turn every page into a plain image — forms, annotations and text layer gone.", icon: "layers", family: "organise" },
 ];

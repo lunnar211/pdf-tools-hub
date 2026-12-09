@@ -4,11 +4,12 @@
 "use client";
 import { useState } from "react";
 import { SimplePdfTool } from "./simple-pdf-tool";
-import { fileToBytes, renderPdfPagesToImages } from "@/lib/pdf-client";
+import { fileToBytes, renderPdfPagesToImages, flattenPdf } from "@/lib/pdf-client";
 import {
   parsePageSpec, extractPages, deletePages, stampPdf, changePageGeometry,
-  nUpPdf, bookletPdf, PAGE_SIZES, type StampOptions,
+  nUpPdf, bookletPdf, repairPdf, PAGE_SIZES, type StampOptions,
 } from "@/lib/pdf-tools-core";
+import { formatBytes } from "@/lib/file-detect";
 
 const SELECT_CLASS =
   "min-h-[44px] w-full rounded-lg border-2 border-[#99f6e4] bg-white px-3 py-2 text-slate-900 dark:border-teal-800 dark:bg-slate-800 dark:text-white";
@@ -324,6 +325,62 @@ export function PdfToPngTool() {
         const zip = new JSZip();
         pages.forEach((blob, i) => zip.file(`${base}-page-${i + 1}.${ext}`, blob));
         return { blob: await zip.generateAsync({ type: "blob" }), filename: `${base}-pages.zip` };
+      }}
+    />
+  );
+}
+
+export function RepairPdfTool() {
+  return (
+    <SimplePdfTool
+      tool="repair-pdf"
+      resultLabel="Your repaired PDF"
+      convertLabel="Repair PDF"
+      onConvert={async (file, onProgress) => {
+        const bytes = await fileToBytes(file);
+        onProgress("Reading the damaged file…");
+        const { bytes: out, pages } = await repairPdf(bytes);
+        const base = file.name.replace(/\.pdf$/i, "");
+        return {
+          blob: new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
+          filename: `${base}-repaired.pdf`,
+          resultNote: `Repaired: ${pages} ${pages === 1 ? "page" : "pages"} recovered — was ${formatBytes(file.size)}, now ${formatBytes(out.length)}. Try opening it now; if a reader still refuses it, the pages themselves were too damaged to rebuild.`,
+        };
+      }}
+    />
+  );
+}
+
+export function FlattenPdfTool() {
+  const [dpi, setDpi] = useState("150");
+  return (
+    <SimplePdfTool
+      tool="flatten-pdf"
+      resultLabel="Your flattened PDF"
+      convertLabel="Flatten PDF"
+      optionsNode={
+        <div>
+          <label htmlFor="flatten-dpi" className={LABEL_CLASS}>Image detail (DPI)</label>
+          <select id="flatten-dpi" value={dpi} onChange={(e) => setDpi(e.target.value)} className={`mt-1 ${SELECT_CLASS}`}>
+            <option value="72">72 DPI (screen size, smallest file)</option>
+            <option value="150">150 DPI (good for screens and sharing)</option>
+            <option value="300">300 DPI (print quality, large file)</option>
+          </select>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Every page becomes a picture — forms, annotations and selectable text are gone. The file usually grows; 150 DPI is the everyday choice.</p>
+        </div>
+      }
+      onConvert={async (file, onProgress) => {
+        const bytes = await fileToBytes(file);
+        const scale = Number(dpi) / 72;
+        const { bytes: out, pages } = await flattenPdf(bytes, scale, (done, total) => {
+          onProgress(`Flattening page ${done} of ${total}…`);
+        });
+        const base = file.name.replace(/\.pdf$/i, "");
+        return {
+          blob: new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
+          filename: `${base}-flattened.pdf`,
+          resultNote: `Flattened ${pages} ${pages === 1 ? "page" : "pages"} at ${dpi} DPI — each page is now a picture, so text is visible but not selectable or searchable.`,
+        };
       }}
     />
   );

@@ -27,13 +27,13 @@ export function SimplePdfTool({
   onConvert: (
     file: File,
     onProgress: (text: string) => void,
-  ) => Promise<{ blob: Blob; filename: string }>;
+  ) => Promise<{ blob: Blob; filename: string; resultNote?: string }>;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [progressText, setProgressText] = useState("");
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ url: string; name: string; size: number } | null>(null);
+  const [result, setResult] = useState<{ url: string; name: string; size: number; note?: string } | null>(null);
   const [counterKey, setCounterKey] = useState(0);
 
   // File dropped on the homepage's universal drop zone arrives here
@@ -70,9 +70,9 @@ export function SimplePdfTool({
       return;
     }
     try {
-      const { blob, filename } = await onConvert(file, setProgressText);
+      const { blob, filename, resultNote } = await onConvert(file, setProgressText);
       const url = URL.createObjectURL(blob);
-      setResult({ url, name: filename, size: blob.size });
+      setResult({ url, name: filename, size: blob.size, note: resultNote });
       setCounterKey((k) => k + 1);
       void saveToHistory(tool, filename, blob);
       // Also trigger the download immediately (the result card keeps a copy).
@@ -93,7 +93,10 @@ export function SimplePdfTool({
         name={result.name}
         size={result.size}
         url={result.url}
-        note="Converted in your browser — your file never left this device. The result is also saved for 1-hour re-download on your Account page."
+        note={
+          result.note ??
+          "Converted in your browser — your file never left this device. The result is also saved for 1-hour re-download on your Account page."
+        }
         onReset={reset}
       />
     );

@@ -9,7 +9,7 @@ import {
   parsePageSpec, extractPages, deletePages, oddEvenPages, interleavePdfs,
   getMetadata, setMetadata, stampTextForPage, stampPdf, changePageGeometry,
   nUpPdf, bookletPdf, textToPdf, markdownToBlocks, annotatePdf, inspectPdf,
-  countWords,
+  countWords, repairPdf,
 } from "@/lib/pdf-tools-core";
 
 async function makePdf(pages: number, title?: string): Promise<Uint8Array> {
@@ -200,5 +200,32 @@ describe("annotate + inspect + counts", () => {
   it("counts words and characters", () => {
     expect(countWords("one two three")).toEqual({ words: 3, chars: 13, charsNoSpaces: 11, lines: 1 });
     expect(countWords("")).toEqual({ words: 0, chars: 0, charsNoSpaces: 0, lines: 0 });
+  });
+});
+
+describe("repair", () => {
+  it("rebuilds a valid PDF with the same pages and text", async () => {
+    const src = await makePdf(3, "Repair me");
+    const { bytes, pages } = await repairPdf(src);
+    expect(pages).toBe(3);
+    expect(new TextDecoder("ascii").decode(bytes.subarray(0, 4))).toBe("%PDF");
+    expect(await pageCount(bytes)).toBe(3);
+    expect(await extractText(bytes)).toContain("Test page 2");
+    expect((await getMetadata(bytes)).title).toBe("Repair me");
+  });
+  it("repairs a PDF with junk trailing after the end marker", async () => {
+    const src = await makePdf(2);
+    const junk = new TextEncoder().encode("GARBAGE-TRAILING-JUNK-".repeat(20));
+    const damaged = new Uint8Array(src.length + junk.length);
+    damaged.set(src);
+    damaged.set(junk, src.length);
+    const { bytes, pages } = await repairPdf(damaged);
+    expect(pages).toBe(2);
+    expect(await pageCount(bytes)).toBe(2);
+  });
+  it("rejects bytes that are not a PDF at all", async () => {
+    await expect(repairPdf(new TextEncoder().encode("this is not a pdf"))).rejects.toThrow(
+      /could not be read/,
+    );
   });
 });

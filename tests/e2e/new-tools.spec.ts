@@ -124,3 +124,27 @@ test("pdf-to-png converts pages to a ZIP of PNGs", async ({ page }) => {
   expect(bytes.subarray(0, 2).toString("ascii")).toBe("PK");
   expect(bytes.length).toBeGreaterThan(1000);
 });
+
+test("repair-pdf rebuilds the file with the same pages", async ({ page }) => {
+  await page.goto("/repair-pdf");
+  await uploadPdf(page, await makePdf(2));
+  const bytes = await downloadAfter(page, () => page.getByRole("button", { name: "Repair PDF" }).click());
+  expect(bytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  expect(await pageCountOf(bytes)).toBe(2);
+  const text = await extractPdfText(bytes);
+  expect(text).toContain("Test page 1");
+  expect(text).toContain("Test page 2");
+  await expect(page.getByText(/2 pages recovered/)).toBeVisible();
+});
+
+test("flatten-pdf turns pages into pictures with no text layer", async ({ page }) => {
+  await page.goto("/flatten-pdf");
+  await uploadPdf(page, await makePdf(2));
+  const bytes = await downloadAfter(page, () => page.getByRole("button", { name: "Flatten PDF" }).click());
+  expect(bytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  expect(await pageCountOf(bytes)).toBe(2);
+  const text = await extractPdfText(bytes);
+  expect(text).not.toContain("Test page 1");
+  expect(text).not.toContain("Test page 2");
+  await expect(page.getByText(/Flattened 2 pages at 150 DPI/)).toBeVisible();
+});

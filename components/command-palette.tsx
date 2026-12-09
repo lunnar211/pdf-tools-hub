@@ -37,6 +37,8 @@ const SYNONYMS: Record<string, string> = {
   "pdf-to-word": "docx word editable",
   "word-to-pdf": "docx document",
   "edit-pdf-text": "edit typo fix words",
+  "repair-pdf": "fix damaged corrupt broken recover wont open",
+  "flatten-pdf": "flatten rasterize image pages remove forms annotations",
 };
 
 export function CommandPalette() {

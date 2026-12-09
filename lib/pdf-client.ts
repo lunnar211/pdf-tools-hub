@@ -239,6 +239,50 @@ export type ExtractedText = {
   chars: number;
 };
 
+/** Flatten a PDF: render every page to an image and rebuild the file
+ *  from those images. Forms, annotations and the text layer are gone —
+ *  the result is a plain picture of each page, so nothing underneath can
+ *  be edited, copied or recovered. Same render path as Redact's page
+ *  flattening. Pages keep their original size; text becomes unselectable
+ *  and the file usually grows, and the UI says both. Capped at 50 pages:
+ *  a flattened page is a full-page photo, and a long file would take
+ *  minutes and hundreds of megabytes. */
+export async function flattenPdf(
+  bytes: Uint8Array,
+  scale: number,
+  onPage?: (done: number, total: number) => void,
+): Promise<{ bytes: Uint8Array; pages: number }> {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  if (doc.numPages > 50) {
+    throw new Error(
+      `This PDF has ${doc.numPages} pages — Flatten PDF handles up to 50 pages at a time, because every page becomes a full-page photo. Split the file first, then flatten each part.`,
+    );
+  }
+  const { PDFDocument } = await import("pdf-lib");
+  const out = await PDFDocument.create();
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas is not available in this browser.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, viewport }).promise;
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.92));
+    if (!blob) throw new Error(`Could not flatten page ${p}.`);
+    const jpg = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    const newPage = out.addPage([base.width, base.height]);
+    newPage.drawImage(jpg, { x: 0, y: 0, width: base.width, height: base.height });
+    onPage?.(p, doc.numPages);
+  }
+  return { bytes: await out.save({ useObjectStreams: true }), pages: doc.numPages };
+}
+
 /** Extract the real text layer of a PDF with pdf.js (no OCR — scanned
  *  pages with no text layer return empty text, and the UI says so). */
 export async function extractPdfText(

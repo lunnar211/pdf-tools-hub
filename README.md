@@ -5,8 +5,9 @@ server tools PDF to Word, Word to PDF, Image to PDF, Merge PDF, Split PDF and Co
 plus browser-first tools: PDF to JPG, PDF to PNG/WebP, Rotate PDF, Organize pages, Extract pages,
 Delete pages, PDF to Text, Sign PDF, PDF Metadata, Stamp PDF (header/footer, date, page numbers,
 Bates numbering), Page size & margins, N-up & Booklet, Odd/even pages, Text to PDF, Redact PDF,
-Compare PDFs, Annotate PDF, PDF Viewer, PDF Inspector, Add watermark, Add page numbers, and OCR
-(scanned PDF to searchable text) — 29 tools in total. Plus: Google sign-in
+Compare PDFs, Annotate PDF, PDF Viewer, PDF Inspector, Add watermark, Add page numbers, Repair PDF,
+Flatten PDF, and OCR
+(scanned PDF to searchable text) — 31 tools in total. Plus: Google sign-in
 (Supabase Auth on the owner's existing "LeadForge" Supabase project, no separate
 OAuth client), an admin panel with TOTP 2FA, onboarding with age gates, and
 Paddle Billing for Premium.

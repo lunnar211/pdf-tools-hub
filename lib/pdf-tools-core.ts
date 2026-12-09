@@ -541,3 +541,36 @@ export function countWords(text: string): { words: number; chars: number; charsN
     lines: text ? text.split("\n").length : 0,
   };
 }
+
+// ---- Repair (rebuild a damaged PDF) ----
+
+export type RepairReport = {
+  /** Rebuilt PDF bytes (same pages, fresh file structure). */
+  bytes: Uint8Array;
+  pages: number;
+};
+
+/**
+ * Repair a damaged PDF by parsing it and writing it out again with a
+ * fresh file structure. This fixes the common damage — a broken
+ * cross-reference table, trailing junk after the end marker, a missing
+ * trailer — because the rebuilt file has none of the old structure in it.
+ * It cannot recover pages whose content is unreadable, and it cannot open
+ * a password-protected PDF: those fail here with a plain-English error
+ * instead of a silent bad file. Deliberately NOT the shared load() helper:
+ * that one passes ignoreEncryption, which would silently "repair" an
+ * encrypted file into an unprotected copy.
+ */
+export async function repairPdf(bytes: Uint8Array): Promise<RepairReport> {
+  let doc: PDFDocument;
+  try {
+    doc = await PDFDocument.load(bytes);
+  } catch {
+    throw new Error(
+      "This PDF could not be read — its structure is too damaged to rebuild, or it is password-protected. Try the original file again, or ask whoever made it for a fresh copy.",
+    );
+  }
+  const pages = doc.getPageCount();
+  if (pages === 0) throw new Error("This PDF has no pages, so there is nothing to repair.");
+  return { bytes: await doc.save({ useObjectStreams: true }), pages };
+}

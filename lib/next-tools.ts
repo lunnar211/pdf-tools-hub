@@ -73,4 +73,12 @@ export const NEXT_TOOLS: Record<ToolSlug, NextTool[]> = {
   "annotate-pdf": [{ slug: "compress-pdf", reason: "Shrink the annotated file" }],
   "pdf-viewer": [{ slug: "pdf-inspector", reason: "Inspect this file's details" }],
   "pdf-inspector": [{ slug: "pdf-metadata", reason: "Fix the metadata you found" }],
+  "repair-pdf": [
+    { slug: "pdf-inspector", reason: "Check the repaired file's details" },
+    { slug: "compress-pdf", reason: "Shrink the repaired file" },
+  ],
+  "flatten-pdf": [
+    { slug: "compress-pdf", reason: "Shrink the flattened file" },
+    { slug: "redact-pdf", reason: "Black out parts before flattening" },
+  ],
 };

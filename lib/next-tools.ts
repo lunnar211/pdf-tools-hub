@@ -81,4 +81,8 @@ export const NEXT_TOOLS: Record<ToolSlug, NextTool[]> = {
     { slug: "compress-pdf", reason: "Shrink the flattened file" },
     { slug: "redact-pdf", reason: "Black out parts before flattening" },
   ],
+  "grayscale-pdf": [
+    { slug: "compress-pdf", reason: "Shrink the black-and-white file" },
+    { slug: "page-numbers", reason: "Number the pages before printing" },
+  ],
 };

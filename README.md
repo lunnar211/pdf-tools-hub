@@ -7,7 +7,7 @@ Delete pages, PDF to Text, Sign PDF, PDF Metadata, Stamp PDF (header/footer, dat
 Bates numbering), Page size & margins, N-up & Booklet, Odd/even pages, Text to PDF, Redact PDF,
 Compare PDFs, Annotate PDF, PDF Viewer, PDF Inspector, Add watermark, Add page numbers, Repair PDF,
 Flatten PDF, and OCR
-(scanned PDF to searchable text) — 31 tools in total. Plus: Google sign-in
+(scanned PDF to searchable text) — 32 tools in total. Plus: Google sign-in
 (Supabase Auth on the owner's existing "LeadForge" Supabase project, no separate
 OAuth client), an admin panel with TOTP 2FA, onboarding with age gates, and
 Paddle Billing for Premium.
@@ -29,7 +29,7 @@ Image to PDF, PDF to JPG, PDF to PNG/WebP, Rotate PDF, Organize pages, Extract p
 Delete pages, PDF to Text, Sign PDF, PDF Metadata, Stamp PDF, Page size & margins,
 N-up & Booklet, Odd/even pages, Text to PDF, Redact PDF, Compare PDFs, Annotate PDF,
 PDF Viewer, PDF Inspector, Add watermark, Add page
-numbers, and OCR run entirely in the browser (pdf-lib / pdf.js / Tesseract.js
+numbers, Grayscale PDF, and OCR run entirely in the browser (pdf-lib / pdf.js / Tesseract.js
 via dynamic imports, so the initial bundle stays small). Files never leave the
 device. Server fallback exists ONLY for JPG/PNG files the browser cannot decode
 (via the existing `/api/image-to-pdf` route, in-memory processing).

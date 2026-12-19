@@ -451,4 +451,19 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
     note: "Browser flattening: files never leave your device. Flattened pages are pictures — text is visible but not selectable or searchable, and the file usually grows.",
     limits: "PDF up to 25 MB, up to 50 pages. Free tier: around 20 conversions a day for guests (fair-use guideline).",
   },
+  "grayscale-pdf": {
+    slug: "grayscale-pdf", family: "organise", title: "Grayscale PDF", meta: "Convert a colour PDF to grayscale or black-and-white free, in your browser — cheaper printing, no colour ink.",
+    description: "Turn a colour PDF grey, or pure black-and-white, so it prints cheaply and photocopies cleanly. Pick grey shades to keep photos looking like photos, or pure black-and-white for the cheapest print. Everything runs in your browser — the file never leaves your device.",
+    accept: ".pdf,application/pdf", multiple: false, fieldName: "file", endpoint: "", resultLabel: "Your black-and-white PDF",
+    howTo: ["Upload your PDF (up to 25 MB, up to 50 pages).", "Pick grey shades or pure black-and-white, and the detail (150 DPI suits most printing).", "Click Make it black-and-white and download the result."],
+    useCases: ["Printing a colour handout on a black-and-white printer without muddy pages", "Saving colour ink on forms, notes and assignments", "Making a clean copy for photocopying or fax-style uploads"],
+    faqs: [
+      { q: "Grey shades or pure black-and-white — which one?", a: "Grey shades keep photos and charts readable as shades of grey. Pure black-and-white forces every pixel to black or white: cheapest to print and sharpest for plain text, but photos and pale colours can disappear." },
+      { q: "Can I still select or search the text afterwards?", a: "No. Each page is redrawn as a picture without colour, so the text is visible but not selectable or searchable. Keep your colour original if you need the text layer." },
+      { q: "Will the file get smaller?", a: "Often, especially in pure black-and-white — but not always, because pages become pictures. The result screen shows the size before and after, and Compress PDF can shrink it further." },
+      { q: "Do my files leave my device?", a: "No. The conversion runs in your browser, so nothing is uploaded." },
+    ],
+    note: "Browser conversion: files never leave your device. Pages become pictures, so text is not selectable afterwards, and very pale colours can vanish in pure black-and-white mode — grey shades are safer for charts and photos.",
+    limits: "PDF up to 25 MB, up to 50 pages. Free tier: around 20 conversions a day for guests (fair-use guideline).",
+  },
 };

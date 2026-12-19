@@ -283,6 +283,67 @@ export async function flattenPdf(
   return { bytes: await out.save({ useObjectStreams: true }), pages: doc.numPages };
 }
 
+export type GrayscaleMode = "grey" | "bw";
+
+/** Turn RGBA pixels grey (luminance) or pure black-and-white (threshold).
+ *  Pure and in-place so it is unit-testable without a canvas. Alpha is
+ *  left alone. The black-and-white threshold sits high (180) so pale
+ *  colour backgrounds drop to white for printing, while real text and
+ *  lines stay black. */
+export function grayscalePixels(data: Uint8ClampedArray, mode: GrayscaleMode): void {
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const lum = Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+    const v = mode === "bw" ? (lum >= 180 ? 255 : 0) : lum;
+    data[i] = v;
+    data[i + 1] = v;
+    data[i + 2] = v;
+  }
+}
+
+/** Grayscale a PDF: render every page, remove the colour, rebuild the
+ *  file from those pages (same render path as Flatten). Pages keep
+ *  their original size; text becomes a picture, so it is no longer
+ *  selectable — the UI says so. Capped at 50 pages, like Flatten. */
+export async function grayscalePdf(
+  bytes: Uint8Array,
+  scale: number,
+  mode: GrayscaleMode,
+  onPage?: (done: number, total: number) => void,
+): Promise<{ bytes: Uint8Array; pages: number }> {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  if (doc.numPages > 50) {
+    throw new Error(
+      `This PDF has ${doc.numPages} pages — Grayscale PDF handles up to 50 pages at a time, because every page is redrawn as a picture. Split the file first, then convert each part.`,
+    );
+  }
+  const { PDFDocument } = await import("pdf-lib");
+  const out = await PDFDocument.create();
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas is not available in this browser.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, viewport }).promise;
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    grayscalePixels(img.data, mode);
+    ctx.putImageData(img, 0, 0);
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.92));
+    if (!blob) throw new Error(`Could not convert page ${p}.`);
+    const jpg = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    const newPage = out.addPage([base.width, base.height]);
+    newPage.drawImage(jpg, { x: 0, y: 0, width: base.width, height: base.height });
+    onPage?.(p, doc.numPages);
+  }
+  return { bytes: await out.save({ useObjectStreams: true }), pages: doc.numPages };
+}
+
 /** Extract the real text layer of a PDF with pdf.js (no OCR — scanned
  *  pages with no text layer return empty text, and the UI says so). */
 export async function extractPdfText(

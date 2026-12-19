@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { TOOLS } from "@/lib/site";
 export function PremiumSection() {
   return (
     <section aria-label="Premium plan" className="mx-auto max-w-6xl px-4 py-12">
@@ -7,7 +8,7 @@ export function PremiumSection() {
         <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Premium, when you need more</h2>
         <p className="mt-2 text-slate-600 dark:text-slate-300\">The free tier covers everyday use: around 20 conversions a day for guests (fair-use guideline; 100 a day when signed in). Premium raises the limits and removes ads.</p>
         <ul className="mt-4 space-y-2">
-          {["1,000 conversions a day on Premium (vs around 20 guest / 100 signed-in free)", "No ads anywhere on the site", "All 12 tools included", "Price shown at the secure Paddle checkout"].map((f) => (
+          {["1,000 conversions a day on Premium (vs around 20 guest / 100 signed-in free)", "No ads anywhere on the site", `All ${TOOLS.length} tools included`, "Price shown at the secure Paddle checkout"].map((f) => (
             <li key={f} className="flex items-start gap-2 text-slate-700 dark:text-slate-200"><Check className="mt-1 shrink-0 text-[#0d9488]" size={18} aria-hidden="true" />{f}</li>
           ))}
         </ul>

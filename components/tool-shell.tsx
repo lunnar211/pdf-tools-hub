@@ -20,7 +20,7 @@ export type Phase = "idle" | "uploading" | "processing" | "done" | "error";
 export function ToolShell({
   endpoint, accept, multiple, fieldName = "files", extraFields, resultLabel, children,
   toolSlug, allowedKinds = PDF_KINDS, maxBytes = 25 * 1024 * 1024, maxFiles, maxTotalBytes,
-  reorderable = false, pageStrip = false,
+  reorderable = false, pageStrip = false, minFiles = 1,
 }: {
   endpoint: string;
   accept: string;
@@ -39,6 +39,8 @@ export function ToolShell({
   reorderable?: boolean;
   /** Split: show a page-count + thumbnail strip for the uploaded PDF. */
   pageStrip?: boolean;
+  /** Files needed before Convert unlocks (merge needs 2, the rest 1). */
+  minFiles?: number;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -273,7 +275,7 @@ export function ToolShell({
           <Button
             type="submit"
             variant="accent"
-            disabled={phase === "uploading" || phase === "processing"}
+            disabled={phase === "uploading" || phase === "processing" || files.length < minFiles}
             className="w-full sm:w-auto"
           >
             {(phase === "uploading" || phase === "processing") && (
@@ -285,6 +287,13 @@ export function ToolShell({
                 ? "Processing"
                 : "Convert"}
           </Button>
+          {files.length < minFiles && phase !== "uploading" && phase !== "processing" && (
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              {minFiles > 1
+                ? `Choose at least ${minFiles} files first — Convert unlocks when they are ready.`
+                : "Choose a file first — Convert unlocks when it is ready."}
+            </p>
+          )}
         </div>
         {(phase === "uploading" || phase === "processing") && (
           <div className="mt-4" role="status" aria-live="polite">

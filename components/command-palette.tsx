@@ -39,6 +39,7 @@ const SYNONYMS: Record<string, string> = {
   "edit-pdf-text": "edit typo fix words",
   "repair-pdf": "fix damaged corrupt broken recover wont open",
   "flatten-pdf": "flatten rasterize image pages remove forms annotations",
+  "grayscale-pdf": "grayscale greyscale black white bw colour color print ink monochrome",
 };
 
 export function CommandPalette() {

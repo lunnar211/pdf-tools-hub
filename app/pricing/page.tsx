@@ -33,7 +33,7 @@ export default async function Page() {
   const freeFeatures = [
     `${guestQuota} conversions a day without signing in (fair-use guideline)`,
     `${freeQuota} conversions per day when signed in (tracked)`,
-    "All 12 tools, including browser conversion",
+    `All ${TOOLS.length} tools, including browser conversion`,
     "No watermark on your files",
     "Files processed in memory or in your browser — never stored",
   ];

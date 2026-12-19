@@ -4,7 +4,7 @@
 "use client";
 import { useState } from "react";
 import { SimplePdfTool } from "./simple-pdf-tool";
-import { fileToBytes, renderPdfPagesToImages, flattenPdf } from "@/lib/pdf-client";
+import { fileToBytes, renderPdfPagesToImages, flattenPdf, grayscalePdf, type GrayscaleMode } from "@/lib/pdf-client";
 import {
   parsePageSpec, extractPages, deletePages, stampPdf, changePageGeometry,
   nUpPdf, bookletPdf, repairPdf, PAGE_SIZES, type StampOptions,
@@ -380,6 +380,53 @@ export function FlattenPdfTool() {
           blob: new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
           filename: `${base}-flattened.pdf`,
           resultNote: `Flattened ${pages} ${pages === 1 ? "page" : "pages"} at ${dpi} DPI — each page is now a picture, so text is visible but not selectable or searchable.`,
+        };
+      }}
+    />
+  );
+}
+
+export function GrayscalePdfTool() {
+  const [mode, setMode] = useState<GrayscaleMode>("grey");
+  const [dpi, setDpi] = useState("150");
+  return (
+    <SimplePdfTool
+      tool="grayscale-pdf"
+      resultLabel="Your black-and-white PDF"
+      convertLabel="Make it black-and-white"
+      optionsNode={
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="grayscale-mode" className={LABEL_CLASS}>Colour removal</label>
+            <select id="grayscale-mode" value={mode} onChange={(e) => setMode(e.target.value as GrayscaleMode)} className={`mt-1 ${SELECT_CLASS}`}>
+              <option value="grey">Grey shades — photos still look like photos</option>
+              <option value="bw">Pure black-and-white — cheapest printing</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="grayscale-dpi" className={LABEL_CLASS}>Image detail (DPI)</label>
+            <select id="grayscale-dpi" value={dpi} onChange={(e) => setDpi(e.target.value)} className={`mt-1 ${SELECT_CLASS}`}>
+              <option value="72">72 DPI (screen size, smallest file)</option>
+              <option value="150">150 DPI (good for screens and sharing)</option>
+              <option value="300">300 DPI (print quality, large file)</option>
+            </select>
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-300 sm:col-span-2">
+            Every page is redrawn without colour, so text becomes a picture and is no longer selectable or searchable. Keep your colour original.
+          </p>
+        </div>
+      }
+      onConvert={async (file, onProgress) => {
+        const bytes = await fileToBytes(file);
+        const scale = Number(dpi) / 72;
+        const { bytes: out, pages } = await grayscalePdf(bytes, scale, mode, (done, total) => {
+          onProgress(`Removing colour from page ${done} of ${total}…`);
+        });
+        const base = file.name.replace(/\.pdf$/i, "");
+        return {
+          blob: new Blob([out as unknown as BlobPart], { type: "application/pdf" }),
+          filename: `${base}-grayscale.pdf`,
+          resultNote: `Converted ${pages} ${pages === 1 ? "page" : "pages"} to ${mode === "bw" ? "pure black-and-white" : "grey shades"} at ${dpi} DPI — was ${formatBytes(file.size)}, now ${formatBytes(out.length)}. Text is now a picture, not selectable.`,
         };
       }}
     />

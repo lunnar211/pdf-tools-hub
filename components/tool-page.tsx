@@ -55,7 +55,7 @@ export function ToolPage({ c, rangesField, downsampleField, reorderable, pageStr
           toolSlug={c.slug as ToolSlug}
           allowedKinds={c.slug === "word-to-pdf" ? ["zip"] : PDF_KINDS}
           maxBytes={Math.floor(4.5 * 1024 * 1024)} maxFiles={c.multiple ? 20 : 1} maxTotalBytes={Math.floor(4.5 * 1024 * 1024)}
-          reorderable={reorderable} pageStrip={pageStrip}
+          reorderable={reorderable} pageStrip={pageStrip} minFiles={c.slug === "merge-pdf" ? 2 : 1}
           extraFields={extraFields}
         />
       </div>

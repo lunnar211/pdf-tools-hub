@@ -10,7 +10,7 @@ import {
   FileText, FileDown, Image as ImageIcon, Combine, Scissors, Shrink,
   FileImage, RotateCw, LayoutGrid, Droplet, Hash, ScanText, Pencil, ArrowRight,
   Trash2, PenLine, Info, Stamp, Ruler, Layers, EyeOff, ArrowLeftRight, BookOpen,
-  Search, Star, Wrench,
+  Search, Star, Wrench, Contrast,
 } from "lucide-react";
 import { TOOLS, type ToolFamily, type ToolSlug } from "@/lib/site";
 import { loadFavourites, toggleFavourite } from "@/lib/favourites";
@@ -40,6 +40,7 @@ const ICONS: Record<string, React.ReactNode> = {
   book: <BookOpen size={30} aria-hidden="true" />,
   search: <Search size={30} aria-hidden="true" />,
   wrench: <Wrench size={30} aria-hidden="true" />,
+  contrast: <Contrast size={30} aria-hidden="true" />,
 };
 
 /** The tools most people reach for first — a curated row, not a usage

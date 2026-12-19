@@ -148,3 +148,31 @@ test("flatten-pdf turns pages into pictures with no text layer", async ({ page }
   expect(text).not.toContain("Test page 2");
   await expect(page.getByText(/Flattened 2 pages at 150 DPI/)).toBeVisible();
 });
+
+test("grayscale-pdf removes colour and keeps the page count", async ({ page }) => {
+  await page.goto("/grayscale-pdf");
+  await uploadPdf(page, await makePdf(2));
+  const bytes = await downloadAfter(page, () =>
+    page.getByRole("button", { name: "Make it black-and-white" }).click(),
+  );
+  expect(bytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  expect(await pageCountOf(bytes)).toBe(2);
+  const text = await extractPdfText(bytes);
+  expect(text).not.toContain("Test page 1");
+  await expect(page.getByText(/Converted 2 pages to grey shades at 150 DPI/)).toBeVisible();
+});
+
+test("server-tool Convert stays disabled until enough files are chosen", async ({ page }) => {
+  await page.goto("/merge-pdf");
+  const convert = page.getByRole("button", { name: "Convert" });
+  await expect(convert).toBeDisabled();
+  await expect(page.getByText(/Choose at least 2 files first/)).toBeVisible();
+  await uploadPdf(page, await makePdf(1), "one.pdf");
+  await expect(convert).toBeDisabled();
+  const input = page.locator('input[type="file"]').first();
+  await input.setInputFiles([
+    { name: "one.pdf", buffer: await makePdf(1), mimeType: "application/pdf" },
+    { name: "two.pdf", buffer: await makePdf(1), mimeType: "application/pdf" },
+  ]);
+  await expect(convert).toBeEnabled();
+});

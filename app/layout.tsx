@@ -23,6 +23,7 @@ export const metadata: Metadata = {
     url: "/",
     images: [{ url: "/og/default.jpg", width: 1200, height: 630, alt: "PDF Tools Hub — free PDF tools online" }],
   },
+  other: { "google-adsense-account": "ca-pub-2231619318636842" },
   twitter: {
     card: "summary_large_image",
     title: "PDF Tools Hub — Free PDF Tools Online",
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: import("react").Rea
   return (
     <html lang="en" className={jakarta.variable} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col bg-paper font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2231619318636842" crossOrigin="anonymous"></script>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJson) }} />
         <ThemeProvider>
           <AnnouncementBanner />

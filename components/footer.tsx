@@ -87,7 +87,7 @@ export function Footer() {
           <a href={LEADSFORCEGEN_URL} target="_blank" rel="noopener noreferrer" className="text-[#0f766e] hover:underline dark:text-[#5eead4]">LeadsForceGen</a>
         </p>
       </div>
-      <p className="border-t border-[#99f6e4] py-4 text-center text-sm text-slate-600 dark:border-teal-900 dark:text-slate-400">PDF Tools Hub. Free for guests: around 20 conversions a day as a fair-use guideline — sign in (free) for a tracked 100 a day.</p>
+      <p className="border-t border-[#99f6e4] py-4 text-center text-sm text-slate-600 dark:border-teal-900 dark:text-slate-400">© {new Date().getFullYear()} PDF Tools Hub. Created and owned by Dipesh Karki from Nepal. Free for guests: around 20 conversions a day as a fair-use guideline — sign in (free) for a tracked 100 a day.</p>
     </footer>
   );
 }
